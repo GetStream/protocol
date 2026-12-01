@@ -1072,6 +1072,9 @@ components:
             $ref: '#/components/schemas/ConcurrencyMinute'
           type: array
           x-stream-index: "011"
+        concurrency_max_by_5min:
+          $ref: '#/components/schemas/ConcurrencyBuckets'
+          x-stream-index: "012"
         hours_watched:
           format: double
           type: number
@@ -1219,6 +1222,18 @@ components:
       - speaker_default_on
       - default_device
       - hifi_audio_enabled
+      type: object
+    AutoTranslationConfig:
+      description: Auto translation settings. Unset fields take the default on a channel
+        type and keep the channel type's value in config overrides.
+      properties:
+        detect_member_languages:
+          $ref: '#/components/schemas/DetectMemberLanguagesConfig'
+          description: Picks target languages from the languages of the channel's
+            members
+          title: Detect member languages
+          x-stream-index: "001"
+      title: Auto translation config
       type: object
     AutomodMode:
       description: Automod level applied to a channel type.
@@ -5150,6 +5165,9 @@ components:
             type: string
           type: array
           x-stream-index: "001.029"
+        auto_translation:
+          $ref: '#/components/schemas/AutoTranslationConfig'
+          x-stream-index: "001.037"
         automod:
           $ref: '#/components/schemas/AutomodMode'
           x-stream-index: "001.024"
@@ -5319,6 +5337,9 @@ components:
             type: string
           type: array
           x-stream-index: 001.002.029
+        auto_translation:
+          $ref: '#/components/schemas/AutoTranslationConfig'
+          x-stream-index: 001.002.037
         automod:
           $ref: '#/components/schemas/AutomodMode'
           x-stream-index: 001.002.024
@@ -6878,6 +6899,26 @@ components:
       required:
       - status
       type: object
+    ConcurrencyBuckets:
+      properties:
+        bucket_minutes:
+          format: int32
+          type: integer
+          x-stream-index: "002"
+        max:
+          items:
+            format: int32
+            type: integer
+          type: array
+          x-stream-index: "003"
+        start:
+          type: string
+          x-stream-index: "001"
+      required:
+      - start
+      - bucket_minutes
+      - max
+      type: object
     ConcurrencyMinute:
       properties:
         joins:
@@ -8220,6 +8261,31 @@ components:
       - key
       - sessions
       - outlier
+      type: object
+    DetectMemberLanguagesConfig:
+      description: How auto translation picks target languages from the languages
+        of the channel's members
+      properties:
+        max_languages:
+          description: Number of most common member languages to translate into, next
+            to the channel's auto_translation_language. The author's language is skipped
+            without picking another. Between 1 and 5, defaults to 2
+          format: int32
+          maximum: 5
+          minimum: 1
+          title: Max languages
+          type: integer
+          x-stream-index: "001"
+        min_member_share:
+          description: Percentage of all channel members that must have that language
+            set for it to be picked. Between 0 and 100, defaults to 0
+          format: int32
+          maximum: 100
+          minimum: 0
+          title: Min member share
+          type: integer
+          x-stream-index: "002"
+      title: Detect member languages config
       type: object
     DeviceDataResponse:
       properties:
@@ -22194,7 +22260,7 @@ components:
       type: apiKey
 info:
   title: Stream API
-  version: v241.28.4
+  version: v241.28.5
   x-stream-breaking-change-lines:
     AI-1473 (2026-10-20):
       go:
@@ -30630,7 +30696,7 @@ paths:
   /api/v2/video/stats/daily_digest:
     get:
       description: |
-        Returns the app's per-broadcast daily digest bundle for one UTC day, with an explicit readiness status (ready, pending, failed, future_date, expired). Payload keys are only present when status is ready.
+        Returns the app's per-broadcast daily digest bundle for one UTC day, with an explicit readiness status (ready, pending, failed, future_date, expired, not_enabled). Payload keys are only present when status is ready. view=summary drops the per-minute audience series (a 5-minute curve replaces it), view=rollup returns the day-level rollup only, and call_session_id limits the response to one broadcast.
       operationId: GetDailyDigest
       parameters:
       - in: query
@@ -30645,6 +30711,18 @@ paths:
           type: string
           writeOnly: true
           x-stream-index: "002"
+      - in: query
+        name: view
+        schema:
+          type: string
+          writeOnly: true
+          x-stream-index: "003"
+      - in: query
+        name: call_session_id
+        schema:
+          type: string
+          writeOnly: true
+          x-stream-index: "004"
       responses:
         "200":
           content:

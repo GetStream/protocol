@@ -5387,6 +5387,9 @@ components:
             $ref: '#/components/schemas/ConcurrencyMinute'
           type: array
           x-stream-index: "011"
+        concurrency_max_by_5min:
+          $ref: '#/components/schemas/ConcurrencyBuckets'
+          x-stream-index: "012"
         hours_watched:
           format: double
           type: number
@@ -5534,6 +5537,18 @@ components:
       - speaker_default_on
       - default_device
       - hifi_audio_enabled
+      type: object
+    AutoTranslationConfig:
+      description: Auto translation settings. Unset fields take the default on a channel
+        type and keep the channel type's value in config overrides.
+      properties:
+        detect_member_languages:
+          $ref: '#/components/schemas/DetectMemberLanguagesConfig'
+          description: Picks target languages from the languages of the channel's
+            members
+          title: Detect member languages
+          x-stream-index: "001"
+      title: Auto translation config
       type: object
     AutomodDetailsResponse:
       properties:
@@ -11486,6 +11501,9 @@ components:
             type: string
           type: array
           x-stream-index: "001.029"
+        auto_translation:
+          $ref: '#/components/schemas/AutoTranslationConfig'
+          x-stream-index: "001.037"
         automod:
           $ref: '#/components/schemas/AutomodMode'
           x-stream-index: "001.024"
@@ -11651,6 +11669,12 @@ components:
     ChannelConfigOverrides:
       description: Channel configuration overrides
       properties:
+        auto_translation:
+          $ref: '#/components/schemas/AutoTranslationConfig'
+          description: Overrides auto translation settings; unset fields keep the
+            channel type's value
+          title: Auto translation
+          x-stream-index: "018"
         blocklist:
           type: string
           x-stream-index: "008"
@@ -11750,6 +11774,9 @@ components:
             type: string
           type: array
           x-stream-index: 001.002.029
+        auto_translation:
+          $ref: '#/components/schemas/AutoTranslationConfig'
+          x-stream-index: 001.002.037
         automod:
           $ref: '#/components/schemas/AutomodMode'
           x-stream-index: 001.002.024
@@ -13814,6 +13841,9 @@ components:
             type: string
           type: array
           x-stream-index: 003.002.029
+        auto_translation:
+          $ref: '#/components/schemas/AutoTranslationConfig'
+          x-stream-index: 003.002.037
         automod:
           $ref: '#/components/schemas/AutomodMode'
           x-stream-index: 003.002.024
@@ -16634,6 +16664,26 @@ components:
       required:
       - status
       type: object
+    ConcurrencyBuckets:
+      properties:
+        bucket_minutes:
+          format: int32
+          type: integer
+          x-stream-index: "002"
+        max:
+          items:
+            format: int32
+            type: integer
+          type: array
+          x-stream-index: "003"
+        start:
+          type: string
+          x-stream-index: "001"
+      required:
+      - start
+      - bucket_minutes
+      - max
+      type: object
     ConcurrencyMinute:
       properties:
         joins:
@@ -16665,6 +16715,12 @@ components:
     ConfigOverridesRequest:
       description: Channel configuration overrides
       properties:
+        auto_translation:
+          $ref: '#/components/schemas/AutoTranslationConfig'
+          description: Overrides auto translation settings; unset fields keep the
+            channel type's value
+          title: Auto translation
+          x-stream-index: "018"
         blocklist:
           description: Blocklist name
           title: Blocklist
@@ -17743,6 +17799,11 @@ components:
     CreateChannelTypeRequest:
       nullable: true
       properties:
+        auto_translation:
+          $ref: '#/components/schemas/AutoTranslationConfig'
+          description: Auto translation settings for channels of this type.
+          title: Auto translation
+          x-stream-index: "040"
         automod:
           $ref: '#/components/schemas/AutomodMode'
           description: 'Automod. One of: disabled, simple, AI'
@@ -17965,6 +18026,9 @@ components:
             type: string
           type: array
           x-stream-index: 001.001.029
+        auto_translation:
+          $ref: '#/components/schemas/AutoTranslationConfig'
+          x-stream-index: 001.001.037
         automod:
           $ref: '#/components/schemas/AutomodMode'
           x-stream-index: 001.001.024
@@ -21243,6 +21307,31 @@ components:
       - key
       - sessions
       - outlier
+      type: object
+    DetectMemberLanguagesConfig:
+      description: How auto translation picks target languages from the languages
+        of the channel's members
+      properties:
+        max_languages:
+          description: Number of most common member languages to translate into, next
+            to the channel's auto_translation_language. The author's language is skipped
+            without picking another. Between 1 and 5, defaults to 2
+          format: int32
+          maximum: 5
+          minimum: 1
+          title: Max languages
+          type: integer
+          x-stream-index: "001"
+        min_member_share:
+          description: Percentage of all channel members that must have that language
+            set for it to be picked. Between 0 and 100, defaults to 0
+          format: int32
+          maximum: 100
+          minimum: 0
+          title: Min member share
+          type: integer
+          x-stream-index: "002"
+      title: Detect member languages config
       type: object
     DetectedURLResponse:
       properties:
@@ -27034,6 +27123,9 @@ components:
             type: string
           type: array
           x-stream-index: 003.002.029
+        auto_translation:
+          $ref: '#/components/schemas/AutoTranslationConfig'
+          x-stream-index: 003.002.037
         automod:
           $ref: '#/components/schemas/AutomodMode'
           x-stream-index: 003.002.024
@@ -34407,6 +34499,81 @@ components:
           x-stream-index: "004"
       title: MessageSchemaSettings
       type: object
+    MessageSchemaViolationEvent:
+      description: Emitted when a message write violates the app message schema while
+        the schema is in report mode.
+      nullable: true
+      properties:
+        cid:
+          description: The CID of the channel the message was written to
+          title: Channel CID
+          type: string
+          x-stream-index: "001.002"
+        created_at:
+          description: Date/time of creation
+          format: date-time
+          title: Created at
+          type: number
+          x-stream-index: 001.001.003
+        custom:
+          additionalProperties: {}
+          type: object
+          x-stream-index: 001.001.007
+        message_id:
+          description: 'The ID of the message that violated the schema. The event
+            is sent when the write is checked, so the message may never be stored:
+            the write can fail later, and a channel update whose change is a no-op
+            sends no system message'
+          title: Message ID
+          type: string
+          x-stream-index: "003"
+        operation:
+          description: 'The write that was checked: send, update, partial_update,
+            schedule, update_scheduled, live_location or system_message'
+          title: Operation
+          type: string
+          x-stream-index: "005"
+        received_at:
+          format: date-time
+          type: number
+          x-stream-index: 001.001.004
+        scheduled_message_id:
+          description: The ID of the scheduled message, set for scheduled message
+            writes
+          title: Scheduled message ID
+          type: string
+          x-stream-index: "004"
+        type:
+          default: message.schema_violation
+          description: 'The type of event: "message.schema_violation" in this case'
+          title: Event Type
+          type: string
+          x-stream-index: 001.001.002
+        user:
+          $ref: '#/components/schemas/UserResponseCommonFields'
+          description: The user that wrote the message
+          title: User
+          x-stream-index: "002.001"
+        violations:
+          description: The schema violations found
+          items:
+            $ref: '#/components/schemas/SchemaViolation'
+          title: Violations
+          type: array
+          x-stream-index: "006"
+      required:
+      - type
+      - created_at
+      - custom
+      - message_id
+      - operation
+      - violations
+      title: MessageSchemaViolationEvent
+      type: object
+      x-stream-event-client-type: true
+      x-stream-event-doc-group: other
+      x-stream-is-event: true
+      x-stream-ws-base-event-name: VideoEvent
     MessageStatsResponse:
       properties:
         count_over_time:
@@ -48938,6 +49105,71 @@ components:
       - updated_at
       - custom
       type: object
+    ReactionSchemaViolationEvent:
+      description: Emitted when a reaction write violates the app message schema while
+        the schema is in report mode.
+      nullable: true
+      properties:
+        cid:
+          description: The CID of the channel the reaction was written to
+          title: Channel CID
+          type: string
+          x-stream-index: "001.002"
+        created_at:
+          description: Date/time of creation
+          format: date-time
+          title: Created at
+          type: number
+          x-stream-index: 001.001.003
+        custom:
+          additionalProperties: {}
+          type: object
+          x-stream-index: 001.001.007
+        message_id:
+          description: The ID of the message the reaction belongs to
+          title: Message ID
+          type: string
+          x-stream-index: "003"
+        operation:
+          description: The write that was checked, always reaction
+          title: Operation
+          type: string
+          x-stream-index: "004"
+        received_at:
+          format: date-time
+          type: number
+          x-stream-index: 001.001.004
+        type:
+          default: reaction.schema_violation
+          description: 'The type of event: "reaction.schema_violation" in this case'
+          title: Event Type
+          type: string
+          x-stream-index: 001.001.002
+        user:
+          $ref: '#/components/schemas/UserResponseCommonFields'
+          description: The user that wrote the reaction
+          title: User
+          x-stream-index: "002.001"
+        violations:
+          description: The schema violations found
+          items:
+            $ref: '#/components/schemas/SchemaViolation'
+          title: Violations
+          type: array
+          x-stream-index: "005"
+      required:
+      - type
+      - created_at
+      - custom
+      - message_id
+      - operation
+      - violations
+      title: ReactionSchemaViolationEvent
+      type: object
+      x-stream-event-client-type: true
+      x-stream-event-doc-group: other
+      x-stream-is-event: true
+      x-stream-ws-base-event-name: VideoEvent
     ReactionUpdatedEvent:
       description: Emitted when a reaction is updated on a message.
       nullable: true
@@ -52947,6 +53179,30 @@ components:
           type: array
           x-stream-index: "002"
       title: Scheduled Messages Filter
+      type: object
+    SchemaViolation:
+      description: One way a message or reaction breaks its schema or a frozen field
+      properties:
+        message:
+          description: Human-readable explanation of the violation
+          title: Message
+          type: string
+          x-stream-index: "003"
+        path:
+          description: JSON Pointer to the offending location in the validated document
+          title: Path
+          type: string
+          x-stream-index: "001"
+        rule:
+          description: The schema keyword that failed
+          title: Rule
+          type: string
+          x-stream-index: "002"
+      required:
+      - path
+      - rule
+      - message
+      title: Schema violation
       type: object
     ScoreBands:
       properties:
@@ -59372,6 +59628,9 @@ components:
             type: string
           type: array
           x-stream-index: 012.001.029
+        auto_translation:
+          $ref: '#/components/schemas/AutoTranslationConfig'
+          x-stream-index: 012.001.037
         automod:
           $ref: '#/components/schemas/AutomodMode'
           x-stream-index: "010"
@@ -59517,6 +59776,9 @@ components:
             type: string
           type: array
           x-stream-index: 003.001.029
+        auto_translation:
+          $ref: '#/components/schemas/AutoTranslationConfig'
+          x-stream-index: 003.001.037
         automod:
           $ref: '#/components/schemas/AutomodMode'
           x-stream-index: 003.001.024
@@ -64800,6 +65062,7 @@ components:
           message.new: '#/components/schemas/MessageNewEvent'
           message.pending: '#/components/schemas/PendingMessageEvent'
           message.read: '#/components/schemas/MessageReadEvent'
+          message.schema_violation: '#/components/schemas/MessageSchemaViolationEvent'
           message.unblocked: '#/components/schemas/MessageUnblockedEvent'
           message.undeleted: '#/components/schemas/MessageUndeletedEvent'
           message.updated: '#/components/schemas/MessageUpdatedEvent'
@@ -64822,6 +65085,7 @@ components:
           poll.vote_removed: '#/components/schemas/PollVoteRemovedEvent'
           reaction.deleted: '#/components/schemas/ReactionDeletedEvent'
           reaction.new: '#/components/schemas/ReactionNewEvent'
+          reaction.schema_violation: '#/components/schemas/ReactionSchemaViolationEvent'
           reaction.updated: '#/components/schemas/ReactionUpdatedEvent'
           reminder.created: '#/components/schemas/ReminderCreatedEvent'
           reminder.deleted: '#/components/schemas/ReminderDeletedEvent'
@@ -64987,6 +65251,7 @@ components:
       - $ref: '#/components/schemas/MessageFlaggedEvent'
       - $ref: '#/components/schemas/MessageNewEvent'
       - $ref: '#/components/schemas/MessageReadEvent'
+      - $ref: '#/components/schemas/MessageSchemaViolationEvent'
       - $ref: '#/components/schemas/MessageUnblockedEvent'
       - $ref: '#/components/schemas/MessageUndeletedEvent'
       - $ref: '#/components/schemas/MessageUpdatedEvent'
@@ -65011,6 +65276,7 @@ components:
       - $ref: '#/components/schemas/PollVoteRemovedEvent'
       - $ref: '#/components/schemas/ReactionDeletedEvent'
       - $ref: '#/components/schemas/ReactionNewEvent'
+      - $ref: '#/components/schemas/ReactionSchemaViolationEvent'
       - $ref: '#/components/schemas/ReactionUpdatedEvent'
       - $ref: '#/components/schemas/ReminderCreatedEvent'
       - $ref: '#/components/schemas/ReminderDeletedEvent'
@@ -65308,7 +65574,7 @@ components:
       type: apiKey
 info:
   title: Stream API
-  version: v241.28.4
+  version: v241.28.5
   x-stream-breaking-change-lines:
     AI-1473 (2026-10-20):
       go:
@@ -87084,7 +87350,7 @@ paths:
   /api/v2/video/stats/daily_digest:
     get:
       description: |
-        Returns the app's per-broadcast daily digest bundle for one UTC day, with an explicit readiness status (ready, pending, failed, future_date, expired). Payload keys are only present when status is ready.
+        Returns the app's per-broadcast daily digest bundle for one UTC day, with an explicit readiness status (ready, pending, failed, future_date, expired, not_enabled). Payload keys are only present when status is ready. view=summary drops the per-minute audience series (a 5-minute curve replaces it), view=rollup returns the day-level rollup only, and call_session_id limits the response to one broadcast.
       operationId: GetDailyDigest
       parameters:
       - in: query
@@ -87099,6 +87365,18 @@ paths:
           type: string
           writeOnly: true
           x-stream-index: "002"
+      - in: query
+        name: view
+        schema:
+          type: string
+          writeOnly: true
+          x-stream-index: "003"
+      - in: query
+        name: call_session_id
+        schema:
+          type: string
+          writeOnly: true
+          x-stream-index: "004"
       responses:
         "200":
           content:
