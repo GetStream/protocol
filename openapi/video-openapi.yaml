@@ -357,6 +357,9 @@ components:
             $ref: '#/components/schemas/ConcurrencyMinute'
           type: array
           x-stream-index: "011"
+        concurrency_max_by_5min:
+          $ref: '#/components/schemas/ConcurrencyBuckets'
+          x-stream-index: "012"
         hours_watched:
           format: double
           type: number
@@ -4293,6 +4296,26 @@ components:
           x-stream-index: "001"
       required:
       - status
+      type: object
+    ConcurrencyBuckets:
+      properties:
+        bucket_minutes:
+          format: int32
+          type: integer
+          x-stream-index: "002"
+        max:
+          items:
+            format: int32
+            type: integer
+          type: array
+          x-stream-index: "003"
+        start:
+          type: string
+          x-stream-index: "001"
+      required:
+      - start
+      - bucket_minutes
+      - max
       type: object
     ConcurrencyMinute:
       properties:
@@ -13006,7 +13029,7 @@ components:
       type: apiKey
 info:
   title: Stream API
-  version: v241.28.4
+  version: v241.28.5
   x-stream-breaking-change-lines:
     AI-1473 (2026-10-20):
       go:
@@ -18166,7 +18189,7 @@ paths:
   /video/stats/daily_digest:
     get:
       description: |
-        Returns the app's per-broadcast daily digest bundle for one UTC day, with an explicit readiness status (ready, pending, failed, future_date, expired). Payload keys are only present when status is ready.
+        Returns the app's per-broadcast daily digest bundle for one UTC day, with an explicit readiness status (ready, pending, failed, future_date, expired, not_enabled). Payload keys are only present when status is ready. view=summary drops the per-minute audience series (a 5-minute curve replaces it), view=rollup returns the day-level rollup only, and call_session_id limits the response to one broadcast.
       operationId: GetDailyDigest
       parameters:
       - in: query
@@ -18181,6 +18204,18 @@ paths:
           type: string
           writeOnly: true
           x-stream-index: "002"
+      - in: query
+        name: view
+        schema:
+          type: string
+          writeOnly: true
+          x-stream-index: "003"
+      - in: query
+        name: call_session_id
+        schema:
+          type: string
+          writeOnly: true
+          x-stream-index: "004"
       responses:
         "200":
           content:
