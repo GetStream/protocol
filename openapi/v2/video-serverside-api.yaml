@@ -1314,6 +1314,39 @@ components:
       required:
       - enabled
       type: object
+    BindIngressStreamKeyRequest:
+      description: Request to bind a stream key to a call, replacing any previous
+        binding
+      nullable: true
+      properties:
+        call_id:
+          description: ID of the call
+          maxLength: 190
+          title: string
+          type: string
+          x-stream-index: "003"
+        call_type:
+          description: Type of the call
+          maxLength: 64
+          title: string
+          type: string
+          x-stream-index: "002"
+      required:
+      - call_type
+      - call_id
+      title: BindIngressStreamKeyRequest
+      type: object
+    BindIngressStreamKeyResponse:
+      description: Response confirming the stream key was bound
+      nullable: true
+      properties:
+        duration:
+          type: string
+          x-stream-index: "001.001"
+      required:
+      - duration
+      title: BindIngressStreamKeyResponse
+      type: object
     BlockListOptions:
       properties:
         behavior:
@@ -7454,6 +7487,59 @@ components:
       - duration
       title: Response
       type: object
+    CreateIngressStreamKeyRequest:
+      description: Request to create a stream key
+      nullable: true
+      properties:
+        id:
+          description: ID of the stream key, chosen by you. Using the user's ID lets
+            you address the key without storing anything
+          maxLength: 255
+          title: string
+          type: string
+          x-stream-index: "001"
+        user_id:
+          description: User the stream joins the call as. Use a dedicated user per
+            stream key
+          maxLength: 255
+          title: string
+          type: string
+          x-stream-index: "002"
+      required:
+      - id
+      - user_id
+      title: CreateIngressStreamKeyRequest
+      type: object
+    CreateIngressStreamKeyResponse:
+      description: Response containing the created stream key
+      nullable: true
+      properties:
+        duration:
+          type: string
+          x-stream-index: "002.001"
+        ingest_url:
+          description: The app's ingest URL, pasted into the encoder's Server field
+          title: string
+          type: string
+          x-stream-index: "001.003"
+        secret:
+          description: The stream key's secret, pasted into the encoder's Stream Key
+            field
+          title: string
+          type: string
+          x-stream-index: "001.002"
+        stream_key:
+          $ref: '#/components/schemas/IngressStreamKeyResponse'
+          description: The stream key
+          title: IngressStreamKeyResponse
+          x-stream-index: "001.001"
+      required:
+      - stream_key
+      - secret
+      - ingest_url
+      - duration
+      title: CreateIngressStreamKeyResponse
+      type: object
     CreatePermissionRequest:
       nullable: true
       properties:
@@ -8049,6 +8135,17 @@ components:
       required:
       - duration
       title: Response
+      type: object
+    DeleteIngressStreamKeyResponse:
+      description: Response confirming the stream key was deleted
+      nullable: true
+      properties:
+        duration:
+          type: string
+          x-stream-index: "001.001"
+      required:
+      - duration
+      title: DeleteIngressStreamKeyResponse
       type: object
     DeleteRecordingResponse:
       description: Response for DeleteRecording
@@ -9981,6 +10078,36 @@ components:
       - duration
       title: Response
       type: object
+    GetIngressStreamKeyResponse:
+      description: Response containing the stream key and its secret
+      nullable: true
+      properties:
+        duration:
+          type: string
+          x-stream-index: "002.001"
+        ingest_url:
+          description: The app's ingest URL, pasted into the encoder's Server field
+          title: string
+          type: string
+          x-stream-index: "001.003"
+        secret:
+          description: The stream key's secret, pasted into the encoder's Stream Key
+            field
+          title: string
+          type: string
+          x-stream-index: "001.002"
+        stream_key:
+          $ref: '#/components/schemas/IngressStreamKeyResponse'
+          description: The stream key
+          title: IngressStreamKeyResponse
+          x-stream-index: "001.001"
+      required:
+      - stream_key
+      - secret
+      - ingest_url
+      - duration
+      title: GetIngressStreamKeyResponse
+      type: object
     GetOGResponse:
       nullable: true
       properties:
@@ -11226,6 +11353,130 @@ components:
       x-stream-event-doc-group: call
       x-stream-is-event: true
       x-stream-ws-base-event-name: VideoEvent
+    IngressStreamKeyRejectedEvent:
+      description: This event is sent to the backend when an encoder's connection
+        with a stream key is rejected
+      nullable: true
+      properties:
+        call_cid:
+          description: The call the stream key was bound to, or null
+          title: string
+          type: string
+          x-stream-index: "005"
+        created_at:
+          format: date-time
+          type: number
+          x-stream-index: "001.002"
+        reason:
+          description: 'Why the connection was rejected: no_binding (the stream key
+            is not bound to a call) or call_ended (the bound call has ended; deleting
+            a call ends it). New reasons may be added'
+          title: string
+          type: string
+          x-stream-index: "004"
+        stream_key_id:
+          description: ID of the stream key
+          title: string
+          type: string
+          x-stream-index: "002"
+        type:
+          default: ingress.stream_key.rejected
+          description: 'The type of event: "ingress.stream_key.rejected" in this case'
+          title: Event Type
+          type: string
+          x-stream-index: "001.001"
+        user_id:
+          description: User of the stream key
+          title: string
+          type: string
+          x-stream-index: "003"
+      required:
+      - type
+      - created_at
+      - stream_key_id
+      - user_id
+      - reason
+      title: IngressStreamKeyRejectedEvent
+      type: object
+      x-stream-event-client-type: true
+      x-stream-event-doc-group: streaming
+      x-stream-is-event: true
+      x-stream-ws-base-event-name: VideoEvent
+    IngressStreamKeyRejectionResponse:
+      description: Last rejection of a stream key
+      properties:
+        at:
+          description: When the connection was rejected
+          format: date-time
+          title: string
+          type: number
+          x-stream-index: "002"
+        reason:
+          description: 'Why the connection was rejected: no_binding or call_ended.
+            New reasons may be added'
+          title: string
+          type: string
+          x-stream-index: "001"
+      required:
+      - reason
+      - at
+      title: IngressStreamKeyRejectionResponse
+      type: object
+    IngressStreamKeyResponse:
+      description: A stream key for the static RTMP ingest URL. The secret is returned
+        only by the create and get endpoints
+      properties:
+        bound_at:
+          description: When the stream key was last bound
+          format: date-time
+          title: string
+          type: number
+          x-stream-index: "004"
+        bound_call_cid:
+          description: CID of the call the stream key is bound to, or null
+          title: string
+          type: string
+          x-stream-index: "003"
+        created_at:
+          description: Creation timestamp
+          format: date-time
+          title: string
+          type: number
+          x-stream-index: "007"
+        id:
+          description: Unique identifier of the stream key
+          title: string
+          type: string
+          x-stream-index: "001"
+        last_rejection:
+          $ref: '#/components/schemas/IngressStreamKeyRejectionResponse'
+          description: Last time a connection with this stream key was rejected
+          title: IngressStreamKeyRejectionResponse
+          x-stream-index: "006"
+        last_used_at:
+          description: When an encoder last connected with this stream key
+          format: date-time
+          title: string
+          type: number
+          x-stream-index: "005"
+        updated_at:
+          description: Last update timestamp
+          format: date-time
+          title: string
+          type: number
+          x-stream-index: "008"
+        user_id:
+          description: User the stream joins the call as
+          title: string
+          type: string
+          x-stream-index: "002"
+      required:
+      - id
+      - user_id
+      - created_at
+      - updated_at
+      title: IngressStreamKeyResponse
+      type: object
     IngressVideoEncodingOptions:
       properties:
         layers:
@@ -19469,6 +19720,17 @@ components:
       required:
       - enabled
       type: object
+    UnbindIngressStreamKeyResponse:
+      description: Response confirming the stream key was unbound
+      nullable: true
+      properties:
+        duration:
+          type: string
+          x-stream-index: "001.001"
+      required:
+      - duration
+      title: UnbindIngressStreamKeyResponse
+      type: object
     UnblockUserRequest:
       description: UnblockUserRequest is the payload for unblocking a user.
       nullable: true
@@ -22079,6 +22341,7 @@ components:
           ingress.error: '#/components/schemas/IngressErrorEvent'
           ingress.started: '#/components/schemas/IngressStartedEvent'
           ingress.stopped: '#/components/schemas/IngressStoppedEvent'
+          ingress.stream_key.rejected: '#/components/schemas/IngressStreamKeyRejectedEvent'
           user.banned: '#/components/schemas/UserBannedEvent'
           user.deactivated: '#/components/schemas/UserDeactivatedEvent'
           user.deleted: '#/components/schemas/UserDeletedEvent'
@@ -22145,6 +22408,7 @@ components:
       - $ref: '#/components/schemas/IngressErrorEvent'
       - $ref: '#/components/schemas/IngressStartedEvent'
       - $ref: '#/components/schemas/IngressStoppedEvent'
+      - $ref: '#/components/schemas/IngressStreamKeyRejectedEvent'
       - $ref: '#/components/schemas/KickedUserEvent'
       - $ref: '#/components/schemas/PermissionRequestEvent'
       - $ref: '#/components/schemas/UnblockedUserEvent'
@@ -22267,7 +22531,7 @@ components:
       type: apiKey
 info:
   title: Stream API
-  version: v241.31.0
+  version: v241.32.0
   x-stream-breaking-change-lines:
     AI-1473 (2026-10-20):
       go:
@@ -30315,6 +30579,197 @@ paths:
                 $ref: '#/components/schemas/APIError'
           description: Too many requests
       summary: Get Edges
+      tags:
+      - product:video
+  /api/v2/video/ingress/stream_keys:
+    post:
+      description: |
+        Creates a stream key for the app's static RTMP ingest URL. Bind it to a call before streaming
+      operationId: CreateIngressStreamKey
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateIngressStreamKeyRequest'
+        description: CreateIngressStreamKeyRequest
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CreateIngressStreamKeyResponse'
+          description: CreateIngressStreamKeyResponse
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Bad request
+        "429":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Too many requests
+      summary: Create stream key
+      tags:
+      - product:video
+  /api/v2/video/ingress/stream_keys/{id}:
+    delete:
+      description: |
+        Deletes a stream key. New connections with its secret are rejected. Streams already live are not affected
+      operationId: DeleteIngressStreamKey
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          description: ID of the stream key
+          maxLength: 255
+          title: string
+          type: string
+          writeOnly: true
+          x-stream-index: "001"
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeleteIngressStreamKeyResponse'
+          description: DeleteIngressStreamKeyResponse
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Bad request
+        "429":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Too many requests
+      summary: Delete stream key
+      tags:
+      - product:video
+    get:
+      description: |
+        Returns a stream key with its secret, so it can be shown again to a streamer who lost it
+      operationId: GetIngressStreamKey
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          description: ID of the stream key
+          maxLength: 255
+          title: string
+          type: string
+          writeOnly: true
+          x-stream-index: "001"
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GetIngressStreamKeyResponse'
+          description: GetIngressStreamKeyResponse
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Bad request
+        "429":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Too many requests
+      summary: Get stream key
+      tags:
+      - product:video
+  /api/v2/video/ingress/stream_keys/{id}/binding:
+    delete:
+      description: |
+        Removes a stream key's binding. New connections are rejected as no_binding until it is bound again. Streams already live are not affected
+      operationId: UnbindIngressStreamKey
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          description: ID of the stream key
+          maxLength: 255
+          title: string
+          type: string
+          writeOnly: true
+          x-stream-index: "001"
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UnbindIngressStreamKeyResponse'
+          description: UnbindIngressStreamKeyResponse
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Bad request
+        "429":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Too many requests
+      summary: Unbind stream key
+      tags:
+      - product:video
+    put:
+      description: |
+        Binds a stream key to a call, replacing any previous binding. Every connection streams into the bound call until the call ends or another call is bound. The stream key's user needs permission to join and publish in the call. The binding is read when an encoder connects, so streams already live stay in their call
+      operationId: BindIngressStreamKey
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          description: ID of the stream key
+          maxLength: 255
+          title: string
+          type: string
+          writeOnly: true
+          x-stream-index: "001"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BindIngressStreamKeyRequest'
+        description: BindIngressStreamKeyRequest
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BindIngressStreamKeyResponse'
+          description: BindIngressStreamKeyResponse
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Bad request
+        "429":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Too many requests
+      summary: Bind stream key to a call
       tags:
       - product:video
   /api/v2/video/sip/auth:
