@@ -3937,7 +3937,7 @@ components:
             the banner
           title: Ban From Future Channels
           type: boolean
-          x-stream-index: "011"
+          x-stream-index: "012"
         channel_cid:
           description: Channel where the ban applies
           title: Channel CID
@@ -3949,21 +3949,28 @@ components:
             delete_messages or delete_reactions
           title: Channel type
           type: string
-          x-stream-index: "012"
+          x-stream-index: "013"
         delete_messages:
           $ref: '#/components/schemas/DeleteMessages'
-          x-stream-index: "009"
+          x-stream-index: "010"
         delete_reactions:
           description: Whether to delete reactions by the banned user on other users'
             messages
           title: Delete Reactions
           type: boolean
-          x-stream-index: "010"
+          x-stream-index: "011"
+        feed_fid:
+          description: Feed where the ban applies, in group:id format. Cannot be combined
+            with channel scope, shadow, IP bans or message/reaction deletion.
+          maxLength: 512
+          title: Feed FID
+          type: string
+          x-stream-index: "005"
         ip_ban:
           description: Whether to ban the user's IP address
           title: IP Ban
           type: boolean
-          x-stream-index: "006"
+          x-stream-index: "007"
         reason:
           description: Optional explanation for the ban
           title: Reason
@@ -3973,7 +3980,7 @@ components:
           description: Whether this is a shadow ban
           title: Shadow
           type: boolean
-          x-stream-index: "005"
+          x-stream-index: "006"
         target_user_id:
           description: ID of the user to ban
           title: Target User ID
@@ -16091,6 +16098,56 @@ components:
       - auto-on
       title: FeatureActivationMode
       type: string
+    FeedBanResponse:
+      properties:
+        created_at:
+          description: Time the ban was first created
+          format: date-time
+          title: Created At
+          type: number
+          x-stream-index: "005"
+        created_by:
+          $ref: '#/components/schemas/UserResponse'
+          description: Moderator who issued the ban, when available
+          title: Created By
+          x-stream-index: "008"
+        created_by_id:
+          description: ID of the moderator who issued the ban, when available
+          title: Created By ID
+          type: string
+          x-stream-index: "003"
+        expires:
+          description: Ban expiry time. Absent for permanent bans.
+          format: date-time
+          title: Expires
+          type: number
+          x-stream-index: "006"
+        feed_fid:
+          description: Feed where the ban applies, in group:id format
+          title: Feed FID
+          type: string
+          x-stream-index: "002"
+        reason:
+          description: Explanation for the ban
+          title: Reason
+          type: string
+          x-stream-index: "004"
+        target_user_id:
+          description: ID of the banned user
+          title: Target User ID
+          type: string
+          x-stream-index: "001"
+        user:
+          $ref: '#/components/schemas/UserResponse'
+          description: Banned user, when available
+          title: User
+          x-stream-index: "007"
+      required:
+      - target_user_id
+      - feed_fid
+      - reason
+      - created_at
+      type: object
     FeedCreatedEvent:
       description: Emitted when a feed is created.
       nullable: true
@@ -16727,6 +16784,7 @@ components:
       - add-activity-reaction
       - add-comment
       - add-comment-reaction
+      - ban-feed-member
       - create-feed
       - delete-any-activity
       - delete-any-comment
@@ -33012,6 +33070,70 @@ components:
       - drafts
       - duration
       type: object
+    QueryFeedBansRequest:
+      description: Query a feed's current bans, ordered by creation time descending
+        and target user ID descending. Returns active bans by default; unbanned records
+        are not retained.
+      nullable: true
+      properties:
+        include_expired:
+          description: Include expired bans in addition to active bans. Defaults to
+            false.
+          title: Include Expired
+          type: boolean
+          x-stream-index: "004"
+        limit:
+          description: Page size. Defaults to 25; maximum 100.
+          format: int32
+          maximum: 100
+          minimum: 0
+          title: Limit
+          type: integer
+          x-stream-index: "005.001"
+        next:
+          description: Cursor for the next page
+          title: Next
+          type: string
+          x-stream-index: "005.002"
+        prev:
+          description: Cursor for the previous page
+          title: Previous
+          type: string
+          x-stream-index: "005.003"
+        target_user_id:
+          description: Optionally restrict results to this exact user ID
+          maxLength: 255
+          title: Target User ID
+          type: string
+          x-stream-index: "003"
+      type: object
+    QueryFeedBansResponse:
+      nullable: true
+      properties:
+        bans:
+          description: Feed bans matching the query
+          items:
+            $ref: '#/components/schemas/FeedBanResponse'
+          title: Bans
+          type: array
+          x-stream-index: "001"
+        duration:
+          type: string
+          x-stream-index: "003.001"
+        next:
+          description: Cursor for the next page
+          title: Next
+          type: string
+          x-stream-index: "002.001"
+        prev:
+          description: Cursor for the previous page
+          title: Previous
+          type: string
+          x-stream-index: "002.002"
+      required:
+      - bans
+      - duration
+      type: object
     QueryFeedMembersRequest:
       nullable: true
       properties:
@@ -48991,7 +49113,7 @@ components:
       type: apiKey
 info:
   title: Stream API
-  version: v241.37.3
+  version: v241.37.4
   x-stream-breaking-change-lines:
     AI-1473 (2026-10-20):
       go:
@@ -56952,6 +57074,56 @@ paths:
       summary: Mark activities as read/seen/watched
       tags:
       - product:feeds
+  /api/v2/feeds/feed_groups/{feed_group_id}/feeds/{feed_id}/bans/query:
+    post:
+      description: |
+        Query the current bans for one feed, newest first. Requires feed moderation permission. Active bans are returned by default.
+      operationId: QueryFeedBans
+      parameters:
+      - in: path
+        name: feed_group_id
+        required: true
+        schema:
+          maxLength: 255
+          type: string
+          writeOnly: true
+          x-stream-index: "001"
+      - in: path
+        name: feed_id
+        required: true
+        schema:
+          maxLength: 255
+          type: string
+          writeOnly: true
+          x-stream-index: "002"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/QueryFeedBansRequest'
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/QueryFeedBansResponse'
+          description: Successful response
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Bad request
+        "429":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Too many requests
+      summary: Query feed bans
+      tags:
+      - product:feeds
   /api/v2/feeds/feed_groups/{feed_group_id}/feeds/{feed_id}/change_visibility:
     post:
       description: |
@@ -58850,7 +59022,7 @@ paths:
   /api/v2/moderation/ban:
     post:
       description: |
-        Ban a user from a channel or the entire app
+        Ban a user from a feed, channel or the entire app
       operationId: ban
       requestBody:
         content:
@@ -59591,7 +59763,7 @@ paths:
   /api/v2/moderation/unban:
     post:
       description: |
-        Unban a user from a channel or globally.
+        Unban a user from a feed, channel or globally.
       operationId: unban
       parameters:
       - in: query
@@ -59630,6 +59802,16 @@ paths:
           type: string
           writeOnly: true
           x-stream-index: "005"
+      - in: query
+        name: feed_fid
+        schema:
+          description: Feed where the unban applies, in group:id format. Cannot be
+            combined with channel scope or remove_future_channels_ban.
+          maxLength: 512
+          title: Feed FID
+          type: string
+          writeOnly: true
+          x-stream-index: "008"
       requestBody:
         content:
           application/json:
