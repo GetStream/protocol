@@ -8458,6 +8458,11 @@ components:
         callback:
           $ref: '#/components/schemas/AsyncModerationCallbackConfig'
           x-stream-index: 023.001.002
+        channel_types:
+          items:
+            type: string
+          type: array
+          x-stream-index: "023.006"
         created_at:
           format: date-time
           type: string
@@ -21608,6 +21613,14 @@ components:
     SearchAllRequest:
       nullable: true
       properties:
+        channels_match_member_names:
+          description: Also match the query as a prefix of a member's name, so a channel
+            without a name, such as a one-to-one conversation, can be found by who
+            is in it. Any member's name counts, the caller's included. Defaults to
+            false
+          title: Channels match member names
+          type: boolean
+          x-stream-index: "005"
         entities:
           description: 'Which sections to search: any subset of messages, users and
             channels. Defaults to all three when omitted; must not be empty when provided.
@@ -21624,6 +21637,13 @@ components:
           title: Limit
           type: integer
           x-stream-index: "003"
+        messages_include_members:
+          description: Include the first members of each result's channel, oldest
+            first, the same members the channels section returns. Defaults to false,
+            which returns each result's channel without members
+          title: Messages include members
+          type: boolean
+          x-stream-index: "006"
         next:
           additionalProperties:
             type: string
@@ -28559,7 +28579,7 @@ components:
       type: apiKey
 info:
   title: Stream API
-  version: v241.40.8
+  version: v241.40.9
   x-stream-breaking-change-lines:
     AI-1473 (2026-10-20):
       go:
@@ -37107,7 +37127,7 @@ paths:
   /search/all:
     post:
       description: |
-        Runs one free-text query across messages, users and channels and returns one envelope with a section per requested entity. The server picks the match operator, sort and scope for every section: messages are matched as full text in the channels the caller can read, users by name or username prefix, and channels by name prefix among the channels the caller is a member of. Each section carries its own opaque `next` cursor when more results exist; a section that fails is reported in its `error` field while the other sections return normally.
+        Runs one free-text query across messages, users and channels and returns one envelope with a section per requested entity. The server picks the match operator, sort and scope for every section: messages are matched as full text in the channels the caller can read, users by name or username prefix, and channels by name prefix (and member name prefix with `channels_match_member_names`) among the channels the caller is a member of. Each section carries its own opaque `next` cursor when more results exist; a section that fails is reported in its `error` field while the other sections return normally.
       operationId: SearchAll
       requestBody:
         content:
