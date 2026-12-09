@@ -357,6 +357,9 @@ components:
             $ref: '#/components/schemas/ConcurrencyMinute'
           type: array
           x-stream-index: "011"
+        concurrency_max_by_5min:
+          $ref: '#/components/schemas/ConcurrencyBuckets'
+          x-stream-index: "012"
         hours_watched:
           format: double
           type: number
@@ -521,6 +524,39 @@ components:
       required:
       - enabled
       type: object
+    BindIngressStreamKeyRequest:
+      description: Request to bind a stream key to a call, replacing any previous
+        binding
+      nullable: true
+      properties:
+        call_id:
+          description: ID of the call
+          maxLength: 190
+          title: string
+          type: string
+          x-stream-index: "003"
+        call_type:
+          description: Type of the call
+          maxLength: 64
+          title: string
+          type: string
+          x-stream-index: "002"
+      required:
+      - call_type
+      - call_id
+      title: BindIngressStreamKeyRequest
+      type: object
+    BindIngressStreamKeyResponse:
+      description: Response confirming the stream key was bound
+      nullable: true
+      properties:
+        duration:
+          type: string
+          x-stream-index: "001.001"
+      required:
+      - duration
+      title: BindIngressStreamKeyResponse
+      type: object
     BlockUserRequest:
       description: BlockUserRequest is the payload for blocking a user.
       nullable: true
@@ -606,6 +642,10 @@ components:
           format: int32
           type: integer
           x-stream-index: "004"
+        broadcasts_with_screenshare:
+          format: int32
+          type: integer
+          x-stream-index: "013"
         day:
           type: string
           x-stream-index: "002"
@@ -613,13 +653,27 @@ components:
           format: int64
           type: integer
           x-stream-index: "010"
+        delivery_incident_windows:
+          description: Number of the day's quality.delivery_incidents.
+          format: int64
+          title: Delivery incident windows
+          type: integer
+          x-stream-index: "016"
         hours_watched:
           format: double
           type: number
           x-stream-index: "005"
         incident_windows:
+          deprecated: true
+          description: 'Number of the day''s interruption incidents, host-side restarts
+            included. Deprecated: Use delivery_incident_windows and source_incident_windows,
+            which split this count in two.'
           format: int64
+          title: Incident windows
           type: integer
+          x-stream-deprecated: true
+          x-stream-deprecated-message: Use delivery_incident_windows and source_incident_windows,
+            which split this count in two.
           x-stream-index: "011"
         max_peak_concurrent_viewers:
           format: int32
@@ -630,7 +684,18 @@ components:
           x-stream-index: "003"
         poor_viewers_by_cause:
           $ref: '#/components/schemas/PoorByCause'
+          deprecated: true
+          description: 'Sum of the day''s poor_tail.poor_by_cause. Deprecated: Use
+            unstable_viewers_by_cause, which counts a host-side incident''s viewers
+            as source.'
+          title: Poor viewers by cause
+          x-stream-deprecated: true
+          x-stream-deprecated-message: Use unstable_viewers_by_cause, which counts
+            a host-side incident's viewers as source.
           x-stream-index: "008"
+        received_resolution:
+          $ref: '#/components/schemas/RollupReceivedResolution'
+          x-stream-index: "014"
         schema_version:
           type: string
           x-stream-index: "001"
@@ -638,6 +703,12 @@ components:
           format: int64
           type: integer
           x-stream-index: "009"
+        source_incident_windows:
+          description: Number of the day's quality.source_incidents.
+          format: int64
+          title: Source incident windows
+          type: integer
+          x-stream-index: "017"
         top_broadcasts:
           items:
             $ref: '#/components/schemas/TopBroadcast'
@@ -647,6 +718,11 @@ components:
           format: int64
           type: integer
           x-stream-index: "006"
+        unstable_viewers_by_cause:
+          $ref: '#/components/schemas/UnstableByCause'
+          description: Sum of the day's unstable_tail.unstable_by_cause.
+          title: Unstable viewers by cause
+          x-stream-index: "015"
       required:
       - schema_version
       - day
@@ -677,10 +753,22 @@ components:
           x-stream-index: "009"
         poor_tail:
           $ref: '#/components/schemas/PoorTail'
+          deprecated: true
+          description: 'Viewers with a connection scored under 70, by attributed cause;
+            an incident caused by the host''s own restart counts as delivery. Deprecated:
+            Use unstable_tail: the same viewers, with a host-side incident''s viewers
+            counted as source.'
+          title: Poor tail
+          x-stream-deprecated: true
+          x-stream-deprecated-message: 'Use unstable_tail: the same viewers, with
+            a host-side incident''s viewers counted as source.'
           x-stream-index: "007"
         quality:
           $ref: '#/components/schemas/Quality'
           x-stream-index: "006"
+        received_resolution:
+          $ref: '#/components/schemas/ReceivedResolution'
+          x-stream-index: "011"
         schema_version:
           type: string
           x-stream-index: "001"
@@ -690,6 +778,13 @@ components:
         source:
           $ref: '#/components/schemas/SourceHealth'
           x-stream-index: "003"
+        unstable_tail:
+          $ref: '#/components/schemas/UnstableTail'
+          description: Viewers with a connection scored under 70 (below grade B),
+            by attributed cause. Viewers of a host-side incident (quality.source_incidents)
+            count as source.
+          title: Unstable tail
+          x-stream-index: "012"
         viewers:
           $ref: '#/components/schemas/ViewerBehavior'
           x-stream-index: "005"
@@ -762,8 +857,15 @@ components:
           type: number
           x-stream-index: "006"
         poor_pct:
+          deprecated: true
+          description: 'Share of the bucket''s scored connections under 70. Deprecated:
+            Use unstable_pct, the same value.'
           format: double
+          title: Poor share
           type: number
+          x-stream-deprecated: true
+          x-stream-deprecated-message: Use unstable_pct, the same value.
+          x-stream-deprecated-renamed: unstable_pct
           x-stream-index: "007"
         sessions:
           format: int32
@@ -773,6 +875,13 @@ components:
           format: double
           type: number
           x-stream-index: "003"
+        unstable_pct:
+          description: Share of the bucket's scored connections under 70 (below grade
+            B).
+          format: double
+          title: Unstable share
+          type: number
+          x-stream-index: "008"
         watch_share_pct:
           format: double
           type: number
@@ -3295,10 +3404,26 @@ components:
           format: int32
           type: integer
           x-stream-index: "013"
+        cq_affected_by:
+          items:
+            type: string
+          type: array
+          x-stream-index: "018"
+        cq_grade:
+          type: string
+          x-stream-index: "016"
+        cq_network_score:
+          format: int32
+          type: integer
+          x-stream-index: "017"
         cq_score:
           format: int32
           type: integer
           x-stream-index: "005"
+        cq_stable_pct:
+          format: int32
+          type: integer
+          x-stream-index: "019"
         live_sessions:
           format: int32
           type: integer
@@ -3355,6 +3480,18 @@ components:
         browser_version:
           type: string
           x-stream-index: "011"
+        cq_affected_by:
+          items:
+            type: string
+          type: array
+          x-stream-index: "025"
+        cq_grade:
+          type: string
+          x-stream-index: "018"
+        cq_network_score:
+          format: int32
+          type: integer
+          x-stream-index: "024"
         cq_score:
           format: int32
           type: integer
@@ -3375,25 +3512,25 @@ components:
           x-stream-index: "004"
         freezes_duration_ms:
           type: integer
-          x-stream-index: "020"
+          x-stream-index: "021"
         ingress:
           type: string
-          x-stream-index: "022"
+          x-stream-index: "023"
         is_live:
           type: boolean
           x-stream-index: "005"
         jitter_ms:
           type: integer
-          x-stream-index: "018"
+          x-stream-index: "019"
         latency_ms:
           type: integer
-          x-stream-index: "019"
+          x-stream-index: "020"
         location:
           $ref: '#/components/schemas/CallStatsLocation'
           x-stream-index: "015"
         os:
           type: string
-          x-stream-index: "021"
+          x-stream-index: "022"
         published_tracks:
           $ref: '#/components/schemas/PublishedTrackFlags'
           x-stream-index: "016"
@@ -3459,7 +3596,7 @@ components:
           x-stream-index: "003.001"
         type:
           default: call.stats_report_ready
-          description: The type of event, "call.report_ready" in this case
+          description: The type of event, "call.stats_report_ready" in this case
           title: Event Type
           type: string
           x-stream-index: "001.001"
@@ -3483,7 +3620,7 @@ components:
         call_duration_seconds:
           format: int32
           type: integer
-          x-stream-index: "008"
+          x-stream-index: "009"
         call_session_id:
           type: string
           x-stream-index: "002"
@@ -3493,7 +3630,7 @@ components:
         created_at:
           format: date-time
           type: string
-          x-stream-index: "007"
+          x-stream-index: "008"
         first_stats_time:
           format: date-time
           type: string
@@ -3501,6 +3638,9 @@ components:
         min_user_rating:
           format: int32
           type: integer
+          x-stream-index: "007"
+        quality_grade:
+          type: string
           x-stream-index: "006"
         quality_score:
           format: int32
@@ -4294,6 +4434,26 @@ components:
       required:
       - status
       type: object
+    ConcurrencyBuckets:
+      properties:
+        bucket_minutes:
+          format: int32
+          type: integer
+          x-stream-index: "002"
+        max:
+          items:
+            format: int32
+            type: integer
+          type: array
+          x-stream-index: "003"
+        start:
+          type: string
+          x-stream-index: "001"
+      required:
+      - start
+      - bucket_minutes
+      - max
+      type: object
     ConcurrencyMinute:
       properties:
         joins:
@@ -4615,6 +4775,59 @@ components:
       - access_token
       - duration
       type: object
+    CreateIngressStreamKeyRequest:
+      description: Request to create a stream key
+      nullable: true
+      properties:
+        id:
+          description: ID of the stream key, chosen by you. Using the user's ID lets
+            you address the key without storing anything
+          maxLength: 255
+          title: string
+          type: string
+          x-stream-index: "001"
+        user_id:
+          description: User the stream joins the call as. Use a dedicated user per
+            stream key
+          maxLength: 255
+          title: string
+          type: string
+          x-stream-index: "002"
+      required:
+      - id
+      - user_id
+      title: CreateIngressStreamKeyRequest
+      type: object
+    CreateIngressStreamKeyResponse:
+      description: Response containing the created stream key
+      nullable: true
+      properties:
+        duration:
+          type: string
+          x-stream-index: "002.001"
+        ingest_url:
+          description: The app's ingest URL, pasted into the encoder's Server field
+          title: string
+          type: string
+          x-stream-index: "001.003"
+        secret:
+          description: The stream key's secret, pasted into the encoder's Stream Key
+            field
+          title: string
+          type: string
+          x-stream-index: "001.002"
+        stream_key:
+          $ref: '#/components/schemas/IngressStreamKeyResponse'
+          description: The stream key
+          title: IngressStreamKeyResponse
+          x-stream-index: "001.001"
+      required:
+      - stream_key
+      - secret
+      - ingest_url
+      - duration
+      title: CreateIngressStreamKeyResponse
+      type: object
     CreateSIPTrunkRequest:
       description: Request to create a new SIP trunk
       nullable: true
@@ -4854,6 +5067,17 @@ components:
       - duration
       title: Response
       type: object
+    DeleteIngressStreamKeyResponse:
+      description: Response confirming the stream key was deleted
+      nullable: true
+      properties:
+        duration:
+          type: string
+          x-stream-index: "001.001"
+      required:
+      - duration
+      title: DeleteIngressStreamKeyResponse
+      type: object
     DeleteRecordingResponse:
       description: Response for DeleteRecording
       nullable: true
@@ -4919,8 +5143,15 @@ components:
           type: number
           x-stream-index: "001.006"
         poor_pct:
+          deprecated: true
+          description: 'Share of the bucket''s scored connections under 70. Deprecated:
+            Use unstable_pct, the same value.'
           format: double
+          title: Poor share
           type: number
+          x-stream-deprecated: true
+          x-stream-deprecated-message: Use unstable_pct, the same value.
+          x-stream-deprecated-renamed: unstable_pct
           x-stream-index: "001.007"
         sessions:
           format: int32
@@ -4930,6 +5161,13 @@ components:
           format: double
           type: number
           x-stream-index: "001.003"
+        unstable_pct:
+          description: Share of the bucket's scored connections under 70 (below grade
+            B).
+          format: double
+          title: Unstable share
+          type: number
+          x-stream-index: "001.008"
         watch_share_pct:
           format: double
           type: number
@@ -5175,6 +5413,9 @@ components:
             type: string
           type: array
           x-stream-index: "008"
+        video:
+          type: string
+          x-stream-index: "016"
       required:
       - source_file
       - getstats_snapshots
@@ -5655,6 +5896,36 @@ components:
       - duration
       title: Response
       type: object
+    GetIngressStreamKeyResponse:
+      description: Response containing the stream key and its secret
+      nullable: true
+      properties:
+        duration:
+          type: string
+          x-stream-index: "002.001"
+        ingest_url:
+          description: The app's ingest URL, pasted into the encoder's Server field
+          title: string
+          type: string
+          x-stream-index: "001.003"
+        secret:
+          description: The stream key's secret, pasted into the encoder's Stream Key
+            field
+          title: string
+          type: string
+          x-stream-index: "001.002"
+        stream_key:
+          $ref: '#/components/schemas/IngressStreamKeyResponse'
+          description: The stream key
+          title: IngressStreamKeyResponse
+          x-stream-index: "001.001"
+      required:
+      - stream_key
+      - secret
+      - ingest_url
+      - duration
+      title: GetIngressStreamKeyResponse
+      type: object
     GetOrCreateCallRequest:
       nullable: true
       properties:
@@ -5761,6 +6032,33 @@ components:
       - call
       - duration
       title: Response
+      type: object
+    GradeShares:
+      properties:
+        a:
+          format: double
+          type: number
+          x-stream-index: "001"
+        b:
+          format: double
+          type: number
+          x-stream-index: "002"
+        c:
+          format: double
+          type: number
+          x-stream-index: "003"
+        d:
+          format: double
+          type: number
+          x-stream-index: "004"
+        e:
+          format: double
+          type: number
+          x-stream-index: "005"
+        f:
+          format: double
+          type: number
+          x-stream-index: "006"
       type: object
     GroupedStatsResponse:
       nullable: true
@@ -6182,6 +6480,130 @@ components:
       x-stream-event-doc-group: call
       x-stream-is-event: true
       x-stream-ws-base-event-name: VideoEvent
+    IngressStreamKeyRejectedEvent:
+      description: This event is sent to the backend when an encoder's connection
+        with a stream key is rejected
+      nullable: true
+      properties:
+        call_cid:
+          description: The call the stream key was bound to, or null
+          title: string
+          type: string
+          x-stream-index: "005"
+        created_at:
+          format: date-time
+          type: string
+          x-stream-index: "001.002"
+        reason:
+          description: 'Why the connection was rejected: no_binding (the stream key
+            is not bound to a call) or call_ended (the bound call has ended; deleting
+            a call ends it). New reasons may be added'
+          title: string
+          type: string
+          x-stream-index: "004"
+        stream_key_id:
+          description: ID of the stream key
+          title: string
+          type: string
+          x-stream-index: "002"
+        type:
+          default: ingress.stream_key.rejected
+          description: 'The type of event: "ingress.stream_key.rejected" in this case'
+          title: Event Type
+          type: string
+          x-stream-index: "001.001"
+        user_id:
+          description: User of the stream key
+          title: string
+          type: string
+          x-stream-index: "003"
+      required:
+      - type
+      - created_at
+      - stream_key_id
+      - user_id
+      - reason
+      title: IngressStreamKeyRejectedEvent
+      type: object
+      x-stream-event-client-type: true
+      x-stream-event-doc-group: streaming
+      x-stream-is-event: true
+      x-stream-ws-base-event-name: VideoEvent
+    IngressStreamKeyRejectionResponse:
+      description: Last rejection of a stream key
+      properties:
+        at:
+          description: When the connection was rejected
+          format: date-time
+          title: string
+          type: string
+          x-stream-index: "002"
+        reason:
+          description: 'Why the connection was rejected: no_binding or call_ended.
+            New reasons may be added'
+          title: string
+          type: string
+          x-stream-index: "001"
+      required:
+      - reason
+      - at
+      title: IngressStreamKeyRejectionResponse
+      type: object
+    IngressStreamKeyResponse:
+      description: A stream key for the static RTMP ingest URL. The secret is returned
+        only by the create and get endpoints
+      properties:
+        bound_at:
+          description: When the stream key was last bound
+          format: date-time
+          title: string
+          type: string
+          x-stream-index: "004"
+        bound_call_cid:
+          description: CID of the call the stream key is bound to, or null
+          title: string
+          type: string
+          x-stream-index: "003"
+        created_at:
+          description: Creation timestamp
+          format: date-time
+          title: string
+          type: string
+          x-stream-index: "007"
+        id:
+          description: Unique identifier of the stream key
+          title: string
+          type: string
+          x-stream-index: "001"
+        last_rejection:
+          $ref: '#/components/schemas/IngressStreamKeyRejectionResponse'
+          description: Last time a connection with this stream key was rejected
+          title: IngressStreamKeyRejectionResponse
+          x-stream-index: "006"
+        last_used_at:
+          description: When an encoder last connected with this stream key
+          format: date-time
+          title: string
+          type: string
+          x-stream-index: "005"
+        updated_at:
+          description: Last update timestamp
+          format: date-time
+          title: string
+          type: string
+          x-stream-index: "008"
+        user_id:
+          description: User the stream joins the call as
+          title: string
+          type: string
+          x-stream-index: "002"
+      required:
+      - id
+      - user_id
+      - created_at
+      - updated_at
+      title: IngressStreamKeyResponse
+      type: object
     IngressVideoEncodingOptionsRequest:
       properties:
         layers:
@@ -7539,6 +7961,26 @@ components:
           type: array
           x-stream-index: "007"
       type: object
+    PublishedTracks:
+      properties:
+        audio:
+          type: boolean
+          x-stream-index: "001"
+        screenshare:
+          type: boolean
+          x-stream-index: "003"
+        screenshare_audio:
+          type: boolean
+          x-stream-index: "004"
+        video:
+          type: boolean
+          x-stream-index: "002"
+      required:
+      - audio
+      - video
+      - screenshare
+      - screenshare_audio
+      type: object
     PublisherAllMetrics:
       properties:
         audio:
@@ -7583,6 +8025,9 @@ components:
         os:
           type: string
           x-stream-index: "005"
+        published_tracks:
+          $ref: '#/components/schemas/PublishedTracks'
+          x-stream-index: "013"
         send_quality_score:
           format: double
           type: number
@@ -7667,10 +8112,36 @@ components:
         connection_avg_latency_ms:
           $ref: '#/components/schemas/Percentiles'
           x-stream-index: "006"
-        interruption_incidents:
+        delivery_incidents:
+          description: 'The interruption incidents not caused by the host: viewers
+            interrupted at once by delivery.'
           items:
             $ref: '#/components/schemas/Incident'
+          title: Delivery incidents
           type: array
+          x-stream-index: "012"
+        grade_shares_by_connection_pct:
+          $ref: '#/components/schemas/GradeShares'
+          description: Share of scored connections in each quality grade, A to F.
+          title: Grade shares by connection
+          x-stream-index: "010"
+        grade_shares_by_watch_time_pct:
+          $ref: '#/components/schemas/GradeShares'
+          description: Share of scored watch time in each quality grade, A to F.
+          title: Grade shares by watch time
+          x-stream-index: "011"
+        interruption_incidents:
+          deprecated: true
+          description: 'Windows where many viewers were interrupted at once, host-side
+            restarts included. Deprecated: Use delivery_incidents and source_incidents,
+            which split these incidents in two.'
+          items:
+            $ref: '#/components/schemas/Incident'
+          title: Interruption incidents
+          type: array
+          x-stream-deprecated: true
+          x-stream-deprecated-message: Use delivery_incidents and source_incidents,
+            which split these incidents in two.
           x-stream-index: "007"
         p5_quality_score:
           format: double
@@ -7682,10 +8153,35 @@ components:
           x-stream-index: "004"
         score_bands_by_connection_pct:
           $ref: '#/components/schemas/ScoreBands'
+          deprecated: true
+          description: 'Share of scored connections that were good (90+), ok (70-89)
+            and poor (under 70). Deprecated: Use grade_shares_by_connection_pct: good
+            is grade A, ok grade B, poor grades C to F.'
+          title: Score bands by connection
+          x-stream-deprecated: true
+          x-stream-deprecated-message: 'Use grade_shares_by_connection_pct: good is
+            grade A, ok grade B, poor grades C to F.'
           x-stream-index: "001"
         score_bands_by_watch_time_pct:
           $ref: '#/components/schemas/ScoreBands'
+          deprecated: true
+          description: 'Share of scored watch time that was good (90+), ok (70-89)
+            and poor (under 70). Deprecated: Use grade_shares_by_watch_time_pct: good
+            is grade A, ok grade B, poor grades C to F.'
+          title: Score bands by watch time
+          x-stream-deprecated: true
+          x-stream-deprecated-message: 'Use grade_shares_by_watch_time_pct: good is
+            grade A, ok grade B, poor grades C to F.'
           x-stream-index: "002"
+        source_incidents:
+          description: 'The interruption incidents caused by the host''s own restart:
+            viewers rejoined in sync while the host''s stream restarted on an SFU
+            that stayed up.'
+          items:
+            $ref: '#/components/schemas/Incident'
+          title: Source incidents
+          type: array
+          x-stream-index: "013"
         viewer_interruption_note:
           type: string
           x-stream-index: "009"
@@ -7708,8 +8204,12 @@ components:
             $ref: '#/components/schemas/ReportByHistogramBucket'
           type: array
           x-stream-index: "001"
+        scheme:
+          type: string
+          x-stream-index: "002"
       required:
       - histogram
+      - scheme
       type: object
     QualityScoreReportResponse:
       properties:
@@ -8934,6 +9434,63 @@ components:
       required:
       - mode
       type: object
+    ReceivedResolution:
+      properties:
+        coverage:
+          $ref: '#/components/schemas/ReceivedResolutionCoverage'
+          x-stream-index: "005"
+        note:
+          type: string
+          x-stream-index: "006"
+        publisher_seconds_by_tier:
+          additionalProperties:
+            format: int64
+            type: integer
+          type: object
+          x-stream-index: "004"
+        viewer_bytes_by_tier:
+          additionalProperties:
+            format: int64
+            type: integer
+          type: object
+          x-stream-index: "003"
+        viewer_seconds_by_tier:
+          additionalProperties:
+            format: int64
+            type: integer
+          type: object
+          x-stream-index: "001"
+        viewers_by_max_tier:
+          additionalProperties:
+            format: int64
+            type: integer
+          type: object
+          x-stream-index: "002"
+      required:
+      - coverage
+      - note
+      type: object
+    ReceivedResolutionCoverage:
+      properties:
+        absent_reason:
+          type: string
+          x-stream-index: "004"
+        sfus:
+          format: int32
+          type: integer
+          x-stream-index: "002"
+        usage_reports_found:
+          type: boolean
+          x-stream-index: "001"
+        user_sessions:
+          format: int32
+          type: integer
+          x-stream-index: "003"
+      required:
+      - usage_reports_found
+      - sfus
+      - user_sessions
+      type: object
     RecordSettingsRequest:
       properties:
         audio_only:
@@ -9538,6 +10095,30 @@ components:
       - reason
       - deliveries
       title: RingTargetResponse
+      type: object
+    RollupReceivedResolution:
+      properties:
+        broadcasts_total:
+          format: int32
+          type: integer
+          x-stream-index: "003"
+        broadcasts_with_usage:
+          format: int32
+          type: integer
+          x-stream-index: "002"
+        note:
+          type: string
+          x-stream-index: "004"
+        viewer_seconds_by_tier:
+          additionalProperties:
+            format: int64
+            type: integer
+          type: object
+          x-stream-index: "001"
+      required:
+      - broadcasts_with_usage
+      - broadcasts_total
+      - note
       type: object
     S3Request:
       description: Config for creating Amazon S3 storage.
@@ -10469,6 +11050,9 @@ components:
             $ref: '#/components/schemas/PublisherSession'
           type: array
           x-stream-index: "004"
+        screenshare_used:
+          type: boolean
+          x-stream-index: "005"
       required:
       - co_host_peak
       - interruptions
@@ -11056,9 +11640,23 @@ components:
           type: integer
           x-stream-index: "002"
         poor_pct:
+          deprecated: true
+          description: 'Share of the broadcast''s scored connections under 70. Deprecated:
+            Use unstable_pct, the same value.'
           format: double
+          title: Poor share
           type: number
+          x-stream-deprecated: true
+          x-stream-deprecated-message: Use unstable_pct, the same value.
+          x-stream-deprecated-renamed: unstable_pct
           x-stream-index: "004"
+        unstable_pct:
+          description: Share of the broadcast's scored connections under 70 (below
+            grade B).
+          format: double
+          title: Unstable share
+          type: number
+          x-stream-index: "005"
       required:
       - call_cid
       - peak_concurrent_viewers
@@ -11295,6 +11893,17 @@ components:
           type: array
           x-stream-index: "002"
       type: object
+    UnbindIngressStreamKeyResponse:
+      description: Response confirming the stream key was unbound
+      nullable: true
+      properties:
+        duration:
+          type: string
+          x-stream-index: "001.001"
+      required:
+      - duration
+      title: UnbindIngressStreamKeyResponse
+      type: object
     UnblockUserRequest:
       description: UnblockUserRequest is the payload for unblocking a user.
       nullable: true
@@ -11386,6 +11995,93 @@ components:
       required:
       - duration
       title: UnpinResponse
+      type: object
+    UnstableByCause:
+      properties:
+        delivery:
+          format: int32
+          type: integer
+          x-stream-index: "001"
+        edge:
+          format: int32
+          type: integer
+          x-stream-index: "002"
+        isolated_local:
+          format: int32
+          type: integer
+          x-stream-index: "004"
+        source:
+          format: int32
+          type: integer
+          x-stream-index: "003"
+        unattributed:
+          format: int32
+          type: integer
+          x-stream-index: "005"
+      required:
+      - delivery
+      - edge
+      - source
+      - isolated_local
+      - unattributed
+      type: object
+    UnstableSupporting:
+      properties:
+        delivery_incident_windows:
+          items:
+            $ref: '#/components/schemas/Incident'
+          type: array
+          x-stream-index: "001"
+        edge_outlier_zones:
+          items:
+            type: string
+          type: array
+          x-stream-index: "002"
+        source_drop_windows:
+          items:
+            $ref: '#/components/schemas/TimeWindow'
+          type: array
+          x-stream-index: "003"
+        source_incident_windows:
+          items:
+            $ref: '#/components/schemas/Incident'
+          type: array
+          x-stream-index: "004"
+      required:
+      - delivery_incident_windows
+      - edge_outlier_zones
+      - source_drop_windows
+      - source_incident_windows
+      type: object
+    UnstableTail:
+      properties:
+        note:
+          type: string
+          x-stream-index: "006"
+        stable_pct:
+          format: double
+          type: number
+          x-stream-index: "002"
+        stable_viewers:
+          format: int32
+          type: integer
+          x-stream-index: "001"
+        supporting:
+          $ref: '#/components/schemas/UnstableSupporting'
+          x-stream-index: "005"
+        unstable_by_cause:
+          $ref: '#/components/schemas/UnstableByCause'
+          x-stream-index: "004"
+        unstable_total:
+          format: int32
+          type: integer
+          x-stream-index: "003"
+      required:
+      - stable_viewers
+      - unstable_total
+      - unstable_by_cause
+      - supporting
+      - note
       type: object
     UpdateCallMembersRequest:
       description: Update call members
@@ -12878,6 +13574,7 @@ components:
           ingress.error: '#/components/schemas/IngressErrorEvent'
           ingress.started: '#/components/schemas/IngressStartedEvent'
           ingress.stopped: '#/components/schemas/IngressStoppedEvent'
+          ingress.stream_key.rejected: '#/components/schemas/IngressStreamKeyRejectedEvent'
           user.banned: '#/components/schemas/UserBannedEvent'
           user.deactivated: '#/components/schemas/UserDeactivatedEvent'
           user.deleted: '#/components/schemas/UserDeletedEvent'
@@ -12944,6 +13641,7 @@ components:
       - $ref: '#/components/schemas/IngressErrorEvent'
       - $ref: '#/components/schemas/IngressStartedEvent'
       - $ref: '#/components/schemas/IngressStoppedEvent'
+      - $ref: '#/components/schemas/IngressStreamKeyRejectedEvent'
       - $ref: '#/components/schemas/KickedUserEvent'
       - $ref: '#/components/schemas/PermissionRequestEvent'
       - $ref: '#/components/schemas/UnblockedUserEvent'
@@ -13006,7 +13704,7 @@ components:
       type: apiKey
 info:
   title: Stream API
-  version: v241.19.2
+  version: v241.41.2
   x-stream-breaking-change-lines:
     AI-1473 (2026-10-20):
       go:
@@ -13932,6 +14630,10 @@ info:
         from 'object'/'' to 'string'/''
       - the 'EnrichedReaction/updated_at' response's property type/format changed
         from 'object'/'' to 'string'/''
+    CHA-7525 (2026-12-02):
+      go:
+      - 'MessageResponse.DeletedBy: removed'
+      - 'SearchResultMessage.DeletedBy: removed'
     FEEDS-1875 (2026-09-09):
       wire:
       - POST /api/v2/feeds/activities/reactions/query the 'activity_ids' request property's
@@ -14258,6 +14960,7 @@ info:
     - CHA-5081 (2026-10-16)
     - CHA-5082 (2026-10-16)
     - CHA-6186 (2026-10-19)
+    - CHA-7525 (2026-12-02)
     - FEEDS-1972 (2026-10-06)
     - FLU-1102 (2026-10-23)
     - FLU-1103 (2026-10-26)
@@ -14268,6 +14971,7 @@ info:
     - MOD2-1119 (2026-10-13)
     - MOD2-1482 (2026-10-02)
     - MOD2-789 (2026-10-05)
+    sdk: []
     wire:
     - AI-1473 (2026-10-20)
     - CHA-0 (2026-04-14)
@@ -17779,6 +18483,197 @@ paths:
       tags:
       - product:video
       x-stream-requires-token: false
+  /video/ingress/stream_keys:
+    post:
+      description: |
+        Creates a stream key for the app's static RTMP ingest URL. Bind it to a call before streaming
+      operationId: CreateIngressStreamKey
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateIngressStreamKeyRequest'
+        description: CreateIngressStreamKeyRequest
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CreateIngressStreamKeyResponse'
+          description: CreateIngressStreamKeyResponse
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Bad request
+        "429":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Too many requests
+      summary: Create stream key
+      tags:
+      - product:video
+  /video/ingress/stream_keys/{id}:
+    delete:
+      description: |
+        Deletes a stream key. New connections with its secret are rejected. Streams already live are not affected
+      operationId: DeleteIngressStreamKey
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          description: ID of the stream key
+          maxLength: 255
+          title: string
+          type: string
+          writeOnly: true
+          x-stream-index: "001"
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeleteIngressStreamKeyResponse'
+          description: DeleteIngressStreamKeyResponse
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Bad request
+        "429":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Too many requests
+      summary: Delete stream key
+      tags:
+      - product:video
+    get:
+      description: |
+        Returns a stream key with its secret, so it can be shown again to a streamer who lost it
+      operationId: GetIngressStreamKey
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          description: ID of the stream key
+          maxLength: 255
+          title: string
+          type: string
+          writeOnly: true
+          x-stream-index: "001"
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GetIngressStreamKeyResponse'
+          description: GetIngressStreamKeyResponse
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Bad request
+        "429":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Too many requests
+      summary: Get stream key
+      tags:
+      - product:video
+  /video/ingress/stream_keys/{id}/binding:
+    delete:
+      description: |
+        Removes a stream key's binding. New connections are rejected as no_binding until it is bound again. Streams already live are not affected
+      operationId: UnbindIngressStreamKey
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          description: ID of the stream key
+          maxLength: 255
+          title: string
+          type: string
+          writeOnly: true
+          x-stream-index: "001"
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UnbindIngressStreamKeyResponse'
+          description: UnbindIngressStreamKeyResponse
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Bad request
+        "429":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Too many requests
+      summary: Unbind stream key
+      tags:
+      - product:video
+    put:
+      description: |
+        Binds a stream key to a call, replacing any previous binding. Every connection streams into the bound call until the call ends or another call is bound. The stream key's user needs permission to join and publish in the call. The binding is read when an encoder connects, so streams already live stay in their call
+      operationId: BindIngressStreamKey
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          description: ID of the stream key
+          maxLength: 255
+          title: string
+          type: string
+          writeOnly: true
+          x-stream-index: "001"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BindIngressStreamKeyRequest'
+        description: BindIngressStreamKeyRequest
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BindIngressStreamKeyResponse'
+          description: BindIngressStreamKeyResponse
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Bad request
+        "429":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Too many requests
+      summary: Bind stream key to a call
+      tags:
+      - product:video
   /video/sip/auth:
     post:
       description: |
@@ -18165,7 +19060,7 @@ paths:
   /video/stats/daily_digest:
     get:
       description: |
-        Returns the app's per-broadcast daily digest bundle for one UTC day, with an explicit readiness status (ready, pending, failed, future_date, expired). Payload keys are only present when status is ready.
+        Returns the app's per-broadcast daily digest bundle for one UTC day, with an explicit readiness status (ready, pending, failed, future_date, expired, not_enabled). Payload keys are only present when status is ready. view=summary drops the per-minute audience series (a 5-minute curve replaces it), view=rollup returns the day-level rollup only, and call_session_id limits the response to one broadcast.
       operationId: GetDailyDigest
       parameters:
       - in: query
@@ -18180,6 +19075,18 @@ paths:
           type: string
           writeOnly: true
           x-stream-index: "002"
+      - in: query
+        name: view
+        schema:
+          type: string
+          writeOnly: true
+          x-stream-index: "003"
+      - in: query
+        name: call_session_id
+        schema:
+          type: string
+          writeOnly: true
+          x-stream-index: "004"
       responses:
         "200":
           content:

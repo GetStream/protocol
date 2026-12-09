@@ -950,23 +950,42 @@ components:
     AttachmentTranscriptResponse:
       properties:
         error:
-          description: 'Why the recording could not be transcribed: unsupported_format,
-            too_large, blocked_url, fetch_failed or invalid_response'
+          description: 'Why the recording could not be transcribed: too_large, unsupported_format
+            or unavailable. Treat unknown values as unavailable'
           title: Error
           type: string
-          x-stream-index: "003"
+          x-stream-index: "004"
         languages:
           description: Languages detected in the recording
           items:
             $ref: '#/components/schemas/TranscriptLanguageResponse'
           title: Languages
           type: array
-          x-stream-index: "002"
+          x-stream-index: "003"
+        status:
+          description: pending while the recording is queued for transcription, then
+            completed (with text) or failed (with error). Transcripts stored before
+            the status existed have none
+          title: Status
+          type: string
+          x-stream-index: "001"
         text:
           description: Transcribed text of the recording
           title: Text
           type: string
+          x-stream-index: "002"
+      type: object
+    AutoTranslationConfig:
+      description: Auto translation settings. Unset fields take the default on a channel
+        type and keep the channel type's value in config overrides.
+      properties:
+        detect_member_languages:
+          $ref: '#/components/schemas/DetectMemberLanguagesConfig'
+          description: Picks target languages from the languages of the channel's
+            members
+          title: Detect member languages
           x-stream-index: "001"
+      title: Auto translation config
       type: object
     BanInfoResponse:
       description: Ban information
@@ -1047,6 +1066,9 @@ components:
             type: string
           type: array
           x-stream-index: 001.002.029
+        auto_translation:
+          $ref: '#/components/schemas/AutoTranslationConfig'
+          x-stream-index: 001.002.037
         automod:
           enum:
           - disabled
@@ -1122,6 +1144,18 @@ components:
           format: int32
           type: integer
           x-stream-index: 001.002.023
+        message_delete_window:
+          format: int32
+          maximum: 31536000
+          minimum: 0
+          type: integer
+          x-stream-index: 001.002.039
+        message_edit_window:
+          format: int32
+          maximum: 31536000
+          minimum: 0
+          type: integer
+          x-stream-index: 001.002.038
         message_retention:
           type: string
           x-stream-index: 001.002.022
@@ -1265,6 +1299,8 @@ components:
       - automod_behavior
       - skip_last_msg_update_for_system_msgs
       - voice_transcription
+      - message_edit_window
+      - message_delete_window
       - commands
       type: object
     ChannelForkSummary:
@@ -1571,6 +1607,7 @@ components:
       - share-location
       - skip-slow-mode
       - slow-mode
+      - transcribe-voice-message
       - typing-events
       - update-any-message
       - update-channel
@@ -1620,6 +1657,7 @@ components:
         share-location: Ability to share location.
         skip-slow-mode: Ability to skip the slow mode when it's active.
         slow-mode: Indicates that channel slow mode is active.
+        transcribe-voice-message: Ability to transcribe voice recordings on demand.
         typing-events: Ability to send and receive typing events.
         update-any-message: Ability to update any message in the channel.
         update-channel: Ability to update channel data.
@@ -1935,21 +1973,24 @@ components:
         custom:
           additionalProperties: {}
           type: object
-          x-stream-index: "026"
+          x-stream-index: "027"
         deleted_at:
           format: date-time
           type: string
           x-stream-index: "025"
+        deleted_by:
+          $ref: '#/components/schemas/UserResponse'
+          x-stream-index: "026"
         deleted_for_me:
           type: boolean
-          x-stream-index: "051"
+          x-stream-index: "052"
         deleted_reply_count:
           format: int32
           type: integer
           x-stream-index: "018"
         draft:
           $ref: '#/components/schemas/ChatDraftResponse'
-          x-stream-index: "046"
+          x-stream-index: "047"
         html:
           type: string
           x-stream-index: "005"
@@ -1957,7 +1998,7 @@ components:
           additionalProperties:
             type: string
           type: object
-          x-stream-index: "035"
+          x-stream-index: "036"
         id:
           type: string
           x-stream-index: "001"
@@ -1967,7 +2008,7 @@ components:
               type: string
             type: array
           type: object
-          x-stream-index: "028"
+          x-stream-index: "029"
         latest_reactions:
           items:
             $ref: '#/components/schemas/ChatReactionResponse'
@@ -1977,51 +2018,51 @@ components:
           additionalProperties:
             $ref: '#/components/schemas/ChatMarkGroupResponse'
           type: object
-          x-stream-index: "049"
+          x-stream-index: "050"
         member:
           $ref: '#/components/schemas/ChannelMemberPartialResponse'
           x-stream-index: "008"
         mentioned_channel:
           type: boolean
-          x-stream-index: "033"
+          x-stream-index: "034"
         mentioned_group_ids:
           items:
             type: string
           type: array
-          x-stream-index: "031"
+          x-stream-index: "032"
         mentioned_groups:
           items:
             $ref: '#/components/schemas/UserGroupResponse'
           type: array
-          x-stream-index: "032"
+          x-stream-index: "033"
         mentioned_here:
           type: boolean
-          x-stream-index: "034"
+          x-stream-index: "035"
         mentioned_roles:
           items:
             type: string
           type: array
-          x-stream-index: "030"
+          x-stream-index: "031"
         mentioned_users:
           items:
             $ref: '#/components/schemas/UserResponse'
           type: array
-          x-stream-index: "029"
+          x-stream-index: "030"
         message_text_updated_at:
           format: date-time
           type: string
-          x-stream-index: "041"
+          x-stream-index: "042"
         mml:
           type: string
           x-stream-index: "003"
         moderation:
           $ref: '#/components/schemas/ChatModerationV2Response'
-          x-stream-index: "044"
+          x-stream-index: "045"
         own_marks:
           items:
             $ref: '#/components/schemas/ChatOwnMarkResponse'
           type: array
-          x-stream-index: "050"
+          x-stream-index: "051"
         own_reactions:
           items:
             $ref: '#/components/schemas/ChatReactionResponse'
@@ -2033,23 +2074,23 @@ components:
         pin_expires:
           format: date-time
           type: string
-          x-stream-index: "040"
+          x-stream-index: "041"
         pinned:
           type: boolean
-          x-stream-index: "037"
+          x-stream-index: "038"
         pinned_at:
           format: date-time
           type: string
-          x-stream-index: "038"
+          x-stream-index: "039"
         pinned_by:
           $ref: '#/components/schemas/UserResponse'
-          x-stream-index: "039"
+          x-stream-index: "040"
         poll:
           $ref: '#/components/schemas/PollResponseData'
-          x-stream-index: "043"
+          x-stream-index: "044"
         poll_id:
           type: string
-          x-stream-index: "042"
+          x-stream-index: "043"
         quoted_message:
           $ref: '#/components/schemas/ChatMessageResponse'
           x-stream-index: "020"
@@ -2075,7 +2116,7 @@ components:
           x-stream-index: "013"
         reminder:
           $ref: '#/components/schemas/ChatReminderResponseData'
-          x-stream-index: "047"
+          x-stream-index: "048"
         reply_count:
           format: int32
           type: integer
@@ -2084,19 +2125,19 @@ components:
           items:
             type: string
           type: array
-          x-stream-index: "045"
+          x-stream-index: "046"
         shadowed:
           type: boolean
-          x-stream-index: "027"
+          x-stream-index: "028"
         shared_location:
           $ref: '#/components/schemas/ChatSharedLocationResponseData'
-          x-stream-index: "048"
+          x-stream-index: "049"
         show_in_channel:
           type: boolean
           x-stream-index: "016"
         silent:
           type: boolean
-          x-stream-index: "036"
+          x-stream-index: "037"
         text:
           type: string
           x-stream-index: "002"
@@ -2587,6 +2628,31 @@ components:
           x-stream-index: "001"
       required:
       - enabled
+      type: object
+    DetectMemberLanguagesConfig:
+      description: How auto translation picks target languages from the languages
+        of the channel's members
+      properties:
+        max_languages:
+          description: Number of most common member languages to translate into, next
+            to the channel's auto_translation_language. The author's language is skipped
+            without picking another. Between 1 and 5, defaults to 2
+          format: int32
+          maximum: 5
+          minimum: 1
+          title: Max languages
+          type: integer
+          x-stream-index: "001"
+        min_member_share:
+          description: Percentage of all channel members that must have that language
+            set for it to be picked. Between 0 and 100, defaults to 0
+          format: int32
+          maximum: 100
+          minimum: 0
+          title: Min member share
+          type: integer
+          x-stream-index: "002"
+      title: Detect member languages config
       type: object
     DetectedURLResponse:
       properties:
@@ -7629,7 +7695,7 @@ components:
       type: apiKey
 info:
   title: Stream API
-  version: v241.19.2
+  version: v241.41.2
   x-stream-breaking-change-lines:
     AI-1473 (2026-10-20):
       go:
@@ -8555,6 +8621,10 @@ info:
         from 'object'/'' to 'string'/''
       - the 'EnrichedReaction/updated_at' response's property type/format changed
         from 'object'/'' to 'string'/''
+    CHA-7525 (2026-12-02):
+      go:
+      - 'MessageResponse.DeletedBy: removed'
+      - 'SearchResultMessage.DeletedBy: removed'
     FEEDS-1875 (2026-09-09):
       wire:
       - POST /api/v2/feeds/activities/reactions/query the 'activity_ids' request property's
@@ -8881,6 +8951,7 @@ info:
     - CHA-5081 (2026-10-16)
     - CHA-5082 (2026-10-16)
     - CHA-6186 (2026-10-19)
+    - CHA-7525 (2026-12-02)
     - FEEDS-1972 (2026-10-06)
     - FLU-1102 (2026-10-23)
     - FLU-1103 (2026-10-26)
@@ -8891,6 +8962,7 @@ info:
     - MOD2-1119 (2026-10-13)
     - MOD2-1482 (2026-10-02)
     - MOD2-789 (2026-10-05)
+    sdk: []
     wire:
     - AI-1473 (2026-10-20)
     - CHA-0 (2026-04-14)

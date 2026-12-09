@@ -548,23 +548,42 @@ components:
     AttachmentTranscriptResponse:
       properties:
         error:
-          description: 'Why the recording could not be transcribed: unsupported_format,
-            too_large, blocked_url, fetch_failed or invalid_response'
+          description: 'Why the recording could not be transcribed: too_large, unsupported_format
+            or unavailable. Treat unknown values as unavailable'
           title: Error
           type: string
-          x-stream-index: "003"
+          x-stream-index: "004"
         languages:
           description: Languages detected in the recording
           items:
             $ref: '#/components/schemas/TranscriptLanguageResponse'
           title: Languages
           type: array
-          x-stream-index: "002"
+          x-stream-index: "003"
+        status:
+          description: pending while the recording is queued for transcription, then
+            completed (with text) or failed (with error). Transcripts stored before
+            the status existed have none
+          title: Status
+          type: string
+          x-stream-index: "001"
         text:
           description: Transcribed text of the recording
           title: Text
           type: string
+          x-stream-index: "002"
+      type: object
+    AutoTranslationConfig:
+      description: Auto translation settings. Unset fields take the default on a channel
+        type and keep the channel type's value in config overrides.
+      properties:
+        detect_member_languages:
+          $ref: '#/components/schemas/DetectMemberLanguagesConfig'
+          description: Picks target languages from the languages of the channel's
+            members
+          title: Detect member languages
           x-stream-index: "001"
+      title: Auto translation config
       type: object
     AutomodDetailsResponse:
       properties:
@@ -610,6 +629,13 @@ components:
           title: Channel CID
           type: string
           x-stream-index: "006"
+        channel_type:
+          description: Ban the user from every channel of this type, including channels
+            they join later. Cannot be combined with channel_cid, ip_ban, ban_from_future_channels,
+            delete_messages or delete_reactions
+          title: Channel type
+          type: string
+          x-stream-index: "014"
         delete_messages:
           enum:
           - soft
@@ -915,6 +941,12 @@ components:
     ChannelConfigOverrides:
       description: Channel configuration overrides
       properties:
+        auto_translation:
+          $ref: '#/components/schemas/AutoTranslationConfig'
+          description: Overrides auto translation settings; unset fields keep the
+            channel type's value
+          title: Auto translation
+          x-stream-index: "018"
         blocklist:
           type: string
           x-stream-index: "008"
@@ -1024,6 +1056,9 @@ components:
             type: string
           type: array
           x-stream-index: 001.002.029
+        auto_translation:
+          $ref: '#/components/schemas/AutoTranslationConfig'
+          x-stream-index: 001.002.037
         automod:
           enum:
           - disabled
@@ -1099,6 +1134,18 @@ components:
           format: int32
           type: integer
           x-stream-index: 001.002.023
+        message_delete_window:
+          format: int32
+          maximum: 31536000
+          minimum: 0
+          type: integer
+          x-stream-index: 001.002.039
+        message_edit_window:
+          format: int32
+          maximum: 31536000
+          minimum: 0
+          type: integer
+          x-stream-index: 001.002.038
         message_retention:
           type: string
           x-stream-index: 001.002.022
@@ -1242,6 +1289,8 @@ components:
       - automod_behavior
       - skip_last_msg_update_for_system_msgs
       - voice_transcription
+      - message_edit_window
+      - message_delete_window
       - commands
       type: object
     ChannelContextResponse:
@@ -2302,6 +2351,7 @@ components:
       - share-location
       - skip-slow-mode
       - slow-mode
+      - transcribe-voice-message
       - typing-events
       - update-any-message
       - update-channel
@@ -2351,6 +2401,7 @@ components:
         share-location: Ability to share location.
         skip-slow-mode: Ability to skip the slow mode when it's active.
         slow-mode: Indicates that channel slow mode is active.
+        transcribe-voice-message: Ability to transcribe voice recordings on demand.
         typing-events: Ability to send and receive typing events.
         update-any-message: Ability to update any message in the channel.
         update-channel: Ability to update channel data.
@@ -3432,6 +3483,12 @@ components:
     ConfigOverridesRequest:
       description: Channel configuration overrides
       properties:
+        auto_translation:
+          $ref: '#/components/schemas/AutoTranslationConfig'
+          description: Overrides auto translation settings; unset fields keep the
+            channel type's value
+          title: Auto translation
+          x-stream-index: "018"
         blocklist:
           description: Blocklist name
           title: Blocklist
@@ -4305,6 +4362,31 @@ components:
         enabled:
           type: boolean
           x-stream-index: "001"
+      type: object
+    DetectMemberLanguagesConfig:
+      description: How auto translation picks target languages from the languages
+        of the channel's members
+      properties:
+        max_languages:
+          description: Number of most common member languages to translate into, next
+            to the channel's auto_translation_language. The author's language is skipped
+            without picking another. Between 1 and 5, defaults to 2
+          format: int32
+          maximum: 5
+          minimum: 1
+          title: Max languages
+          type: integer
+          x-stream-index: "001"
+        min_member_share:
+          description: Percentage of all channel members that must have that language
+            set for it to be picked. Between 0 and 100, defaults to 0
+          format: int32
+          maximum: 100
+          minimum: 0
+          title: Min member share
+          type: integer
+          x-stream-index: "002"
+      title: Detect member languages config
       type: object
     DeviceFields:
       properties:
@@ -5288,7 +5370,7 @@ components:
       nullable: true
       properties:
         blocks:
-          description: Array of blocked user object
+          description: Blocked users on this page, oldest block first
           items:
             $ref: '#/components/schemas/BlockedUserResponse'
           title: Blocks
@@ -5299,6 +5381,11 @@ components:
           title: Duration
           type: string
           x-stream-index: "002.001"
+        next:
+          description: Cursor for the next page. Absent on the last page
+          title: Next
+          type: string
+          x-stream-index: "003"
       required:
       - blocks
       - duration
@@ -6030,6 +6117,228 @@ components:
     MarkChannelsReadRequest:
       nullable: true
       properties:
+        filter_conditions:
+          additionalProperties: {}
+          description: Filter conditions to apply to the query
+          title: Filter
+          type: object
+          x-stream-filter-fields:
+            app_banned:
+              operators:
+              - $eq
+              type: string
+            archived:
+              operators:
+              - $eq
+              type: boolean
+            blocked:
+              operators:
+              - $eq
+              type: boolean
+            channel_role:
+              operators:
+              - $eq
+              - $in
+              type: string
+            cid:
+              operators:
+              - $eq
+              - $exists
+              - $gt
+              - $gte
+              - $in
+              - $lt
+              - $lte
+              type: string
+            created_at:
+              operators:
+              - $eq
+              - $exists
+              - $gt
+              - $gte
+              - $in
+              - $lt
+              - $lte
+              type: date
+            created_by_id:
+              operators:
+              - $eq
+              - $exists
+              - $gt
+              - $gte
+              - $in
+              - $lt
+              - $lte
+              type: string
+            custom:
+              operators:
+              - $autocomplete
+              - $contains
+              - $eq
+              - $exists
+              - $gt
+              - $gte
+              - $in
+              - $lt
+              - $lte
+              - $q
+              type: object
+            disabled:
+              operators:
+              - $eq
+              type: boolean
+            distinct:
+              operators:
+              - $eq
+              type: boolean
+            filter_tags:
+              operators:
+              - $eq
+              - $in
+              type: string
+              value_types:
+                $eq: array
+            frozen:
+              operators:
+              - $eq
+              - $exists
+              - $gt
+              - $gte
+              - $in
+              - $lt
+              - $lte
+              type: boolean
+            has_unread:
+              accepted_values:
+              - true
+              operators:
+              - $eq
+              type: boolean
+            hidden:
+              operators:
+              - $eq
+              type: boolean
+            id:
+              operators:
+              - $eq
+              - $exists
+              - $gt
+              - $gte
+              - $in
+              - $lt
+              - $lte
+              type: string
+            invite:
+              operators:
+              - $eq
+              type: string
+            joined:
+              operators:
+              - $eq
+              type: boolean
+            last_message_at:
+              operators:
+              - $eq
+              - $exists
+              - $gt
+              - $gte
+              - $in
+              - $lt
+              - $lte
+              type: date
+            last_updated:
+              operators:
+              - $eq
+              - $exists
+              - $gt
+              - $gte
+              - $in
+              - $lt
+              - $lte
+              type: date
+            member.user.name:
+              operators:
+              - $autocomplete
+              - $eq
+              type: string
+            member_count:
+              operators:
+              - $eq
+              - $exists
+              - $gt
+              - $gte
+              - $in
+              - $lt
+              - $lte
+              type: number
+            members:
+              operators:
+              - $eq
+              - $in
+              type: string
+              value_types:
+                $eq: array
+            message_count:
+              operators:
+              - $eq
+              - $exists
+              - $gt
+              - $gte
+              - $in
+              - $lt
+              - $lte
+              type: number
+            muted:
+              operators:
+              - $eq
+              type: boolean
+            name:
+              operators:
+              - $autocomplete
+              - $eq
+              - $exists
+              - $gt
+              - $gte
+              - $in
+              - $lt
+              - $lte
+              - $q
+              type: string
+            pinned:
+              operators:
+              - $eq
+              type: boolean
+            team:
+              operators:
+              - $eq
+              - $exists
+              - $gt
+              - $gte
+              - $in
+              - $lt
+              - $lte
+              type: string
+            type:
+              operators:
+              - $eq
+              - $exists
+              - $gt
+              - $gte
+              - $in
+              - $lt
+              - $lte
+              type: string
+            updated_at:
+              operators:
+              - $eq
+              - $exists
+              - $gt
+              - $gte
+              - $in
+              - $lt
+              - $lte
+              type: date
+          x-stream-index: "002"
         read_by_channel:
           additionalProperties:
             type: string
@@ -13056,16 +13365,16 @@ components:
           x-stream-index: "001"
         id_gt:
           type: string
-          x-stream-index: "005.004"
+          x-stream-index: "006.004"
         id_gte:
           type: string
-          x-stream-index: "005.003"
+          x-stream-index: "006.003"
         id_lt:
           type: string
-          x-stream-index: "005.006"
+          x-stream-index: "006.006"
         id_lte:
           type: string
-          x-stream-index: "005.005"
+          x-stream-index: "006.005"
         include_deactivated_users:
           type: boolean
           x-stream-index: "004"
@@ -13074,13 +13383,13 @@ components:
           maximum: 100
           minimum: 0
           type: integer
-          x-stream-index: "005.001"
+          x-stream-index: "006.001"
         offset:
           format: int32
           maximum: 1000
           minimum: 0
           type: integer
-          x-stream-index: "005.002"
+          x-stream-index: "006.002"
         presence:
           type: boolean
           x-stream-index: "003"
@@ -14717,8 +15026,9 @@ components:
       properties:
         channels:
           description: Channels the caller is a member of whose name starts with the
-            query, in the same shape as the query channels endpoint's results but
-            without messages or members
+            query, in the same shape as the query channels endpoint's results, without
+            messages and with up to 4 members, oldest first. channel.member_count
+            is the channel's total member count
           items:
             $ref: '#/components/schemas/ChannelStateResponseFields'
           title: Channels
@@ -14785,6 +15095,14 @@ components:
     SearchAllRequest:
       nullable: true
       properties:
+        channels_match_member_names:
+          description: Also match the query as a prefix of a member's name, so a channel
+            without a name, such as a one-to-one conversation, can be found by who
+            is in it. Any member's name counts, the caller's included. Defaults to
+            false
+          title: Channels match member names
+          type: boolean
+          x-stream-index: "005"
         entities:
           description: 'Which sections to search: any subset of messages, users and
             channels. Defaults to all three when omitted; must not be empty when provided.
@@ -14801,6 +15119,13 @@ components:
           title: Limit
           type: integer
           x-stream-index: "003"
+        messages_include_members:
+          description: Include the first members of each result's channel, oldest
+            first, the same members the channels section returns. Defaults to false,
+            which returns each result's channel without members
+          title: Messages include members
+          type: boolean
+          x-stream-index: "006"
         next:
           additionalProperties:
             type: string
@@ -16433,6 +16758,23 @@ components:
           x-stream-index: "003"
       title: Auto moderation thresholds
       type: object
+    TranscribeMessageResponse:
+      description: Basic response information
+      nullable: true
+      properties:
+        duration:
+          description: Duration of the request in milliseconds
+          title: Duration
+          type: string
+          x-stream-index: "002.001"
+        message:
+          $ref: '#/components/schemas/MessageResponse'
+          x-stream-index: "001"
+      required:
+      - message
+      - duration
+      title: Response
+      type: object
     TranscriptLanguageResponse:
       properties:
         code:
@@ -18023,35 +18365,35 @@ components:
         app_pk:
           format: int64
           type: integer
-          x-stream-index: "002"
+          x-stream-index: "003"
         created_at:
           format: date-time
           type: string
-          x-stream-index: "008"
+          x-stream-index: "009"
         created_by:
           type: string
-          x-stream-index: "010"
+          x-stream-index: "011"
         description:
           type: string
-          x-stream-index: "006"
+          x-stream-index: "007"
         id:
           type: string
-          x-stream-index: "003"
+          x-stream-index: "004"
         members:
           items:
             $ref: '#/components/schemas/UserGroupMember'
           type: array
-          x-stream-index: "007"
+          x-stream-index: "008"
         name:
           type: string
-          x-stream-index: "005"
+          x-stream-index: "006"
         team_id:
           type: string
-          x-stream-index: "004"
+          x-stream-index: "005"
         updated_at:
           format: date-time
           type: string
-          x-stream-index: "009"
+          x-stream-index: "010"
       required:
       - app_pk
       - id
@@ -18153,20 +18495,20 @@ components:
         app_pk:
           format: int64
           type: integer
-          x-stream-index: "002"
+          x-stream-index: "003"
         created_at:
           format: date-time
           type: string
-          x-stream-index: "006"
+          x-stream-index: "007"
         group_id:
           type: string
-          x-stream-index: "003"
+          x-stream-index: "004"
         is_admin:
           type: boolean
-          x-stream-index: "005"
+          x-stream-index: "006"
         user_id:
           type: string
-          x-stream-index: "004"
+          x-stream-index: "005"
       required:
       - app_pk
       - group_id
@@ -19631,7 +19973,7 @@ components:
       type: apiKey
 info:
   title: Stream API
-  version: v241.19.2
+  version: v241.41.2
   x-stream-breaking-change-lines:
     AI-1473 (2026-10-20):
       go:
@@ -20624,6 +20966,10 @@ info:
         to the 'event' response property 'oneOf' list for the response status '201'
       - added '#/components/schemas/MessageMarkAddedEvent' to the 'WSEvent/' response
         property 'oneOf' list
+    CHA-7525 (2026-12-02):
+      go:
+      - 'MessageResponse.DeletedBy: removed'
+      - 'SearchResultMessage.DeletedBy: removed'
     FEEDS-1339 (2026-03-20):
       wire:
       - POST /api/v2/chat/channels/{type}/{id}/event added '#/components/schemas/CommentRestoredEvent'
@@ -20989,6 +21335,7 @@ info:
     - CHA-5081 (2026-10-16)
     - CHA-5082 (2026-10-16)
     - CHA-6186 (2026-10-19)
+    - CHA-7525 (2026-12-02)
     - FEEDS-1972 (2026-10-06)
     - FLU-1102 (2026-10-23)
     - FLU-1103 (2026-10-26)
@@ -20999,6 +21346,7 @@ info:
     - MOD2-1119 (2026-10-13)
     - MOD2-1482 (2026-10-02)
     - MOD2-789 (2026-10-05)
+    sdk: []
     wire:
     - AI-1473 (2026-10-20)
     - AI-1616 (2026-10-27)
@@ -23849,6 +24197,46 @@ paths:
           description: Too many requests
       tags:
       - product:chat
+  /messages/{id}/transcribe:
+    post:
+      description: |
+        Transcribes the voice recordings of a message that have no transcript yet. Transcription runs in the background: the attachment's voice_transcript field gets status pending, then the transcript, each arriving with message.updated. A recording that already has a transcript, or is already being transcribed, is not transcribed again. The response returns the message with its transcripts as the request left them
+
+        Sends events:
+        - message.updated
+      operationId: TranscribeMessage
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          description: Message ID
+          title: ID
+          type: string
+          writeOnly: true
+          x-stream-index: "001.001"
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TranscribeMessageResponse'
+          description: Response
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Bad request
+        "429":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Too many requests
+      summary: Transcribe message
+      tags:
+      - product:chat
   /messages/{id}/translate:
     post:
       description: |
@@ -24270,6 +24658,12 @@ paths:
           type: string
           writeOnly: true
           x-stream-index: "007"
+      - in: query
+        name: channel_type
+        schema:
+          type: string
+          writeOnly: true
+          x-stream-index: "008"
       responses:
         "200":
           content:
@@ -25466,7 +25860,7 @@ paths:
   /search/all:
     post:
       description: |
-        Runs one free-text query across messages, users and channels and returns one envelope with a section per requested entity. The server picks the match operator, sort and scope for every section: messages are matched as full text in the channels the caller can read, users by name or username prefix, and channels by name prefix among the channels the caller is a member of. Each section carries its own opaque `next` cursor when more results exist; a section that fails is reported in its `error` field while the other sections return normally.
+        Runs one free-text query across messages, users and channels and returns one envelope with a section per requested entity. The server picks the match operator, sort and scope for every section: messages are matched as full text in the channels the caller can read, users by name or username prefix, and channels by name prefix (and member name prefix with `channels_match_member_names`) among the channels the caller is a member of. Each section carries its own opaque `next` cursor when more results exist; a section that fails is reported in its `error` field while the other sections return normally.
       operationId: SearchAll
       parameters:
       - in: query
@@ -25476,7 +25870,7 @@ paths:
             Body or URL parameter
           title: Connection ID
           type: string
-          x-stream-index: "005.003"
+          x-stream-index: "007.003"
       requestBody:
         content:
           application/json:
@@ -25779,7 +26173,7 @@ paths:
   /uploads/file:
     delete:
       description: |
-        Deletes previously uploaded file
+        Deletes previously uploaded file. A client can delete its own uploads; deleting another user's upload needs DeleteAttachmentGlobal for uploads of other users (by default, moderators and admins; in a multi-tenant app, within the uploader's team).
       operationId: DeleteFile
       parameters:
       - in: query
@@ -25847,7 +26241,7 @@ paths:
   /uploads/image:
     delete:
       description: |
-        Deletes previously uploaded image
+        Deletes previously uploaded image. A client can delete its own uploads; deleting another user's upload needs DeleteAttachmentGlobal for uploads of other users (by default, moderators and admins; in a multi-tenant app, within the uploader's team).
       operationId: DeleteImage
       parameters:
       - in: query
@@ -26391,8 +26785,29 @@ paths:
   /users/block:
     get:
       description: |
-        Get list of blocked Users
+        Returns users blocked by one user, oldest block first. Page with limit (default 500, max 500) and next.
       operationId: GetBlockedUsers
+      parameters:
+      - in: query
+        name: limit
+        schema:
+          description: Page size. Defaults to 500. Cannot exceed 500
+          format: int32
+          maximum: 500
+          minimum: 1
+          title: Limit
+          type: integer
+          writeOnly: true
+          x-stream-index: "003"
+      - in: query
+        name: next
+        schema:
+          description: Cursor from the previous page
+          maxLength: 1024
+          title: Next
+          type: string
+          writeOnly: true
+          x-stream-index: "004"
       responses:
         "200":
           content:

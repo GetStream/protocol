@@ -366,23 +366,30 @@ components:
     AttachmentTranscriptResponse:
       properties:
         error:
-          description: 'Why the recording could not be transcribed: unsupported_format,
-            too_large, blocked_url, fetch_failed or invalid_response'
+          description: 'Why the recording could not be transcribed: too_large, unsupported_format
+            or unavailable. Treat unknown values as unavailable'
           title: Error
           type: string
-          x-stream-index: "003"
+          x-stream-index: "004"
         languages:
           description: Languages detected in the recording
           items:
             $ref: '#/components/schemas/TranscriptLanguageResponse'
           title: Languages
           type: array
-          x-stream-index: "002"
+          x-stream-index: "003"
+        status:
+          description: pending while the recording is queued for transcription, then
+            completed (with text) or failed (with error). Transcripts stored before
+            the status existed have none
+          title: Status
+          type: string
+          x-stream-index: "001"
         text:
           description: Transcribed text of the recording
           title: Text
           type: string
-          x-stream-index: "001"
+          x-stream-index: "002"
       type: object
     Audience:
       properties:
@@ -395,6 +402,9 @@ components:
             $ref: '#/components/schemas/ConcurrencyMinute'
           type: array
           x-stream-index: "011"
+        concurrency_max_by_5min:
+          $ref: '#/components/schemas/ConcurrencyBuckets'
+          x-stream-index: "012"
         hours_watched:
           format: double
           type: number
@@ -507,6 +517,18 @@ components:
       - speaker_default_on
       - default_device
       - hifi_audio_enabled
+      type: object
+    AutoTranslationConfig:
+      description: Auto translation settings. Unset fields take the default on a channel
+        type and keep the channel type's value in config overrides.
+      properties:
+        detect_member_languages:
+          $ref: '#/components/schemas/DetectMemberLanguagesConfig'
+          description: Picks target languages from the languages of the channel's
+            members
+          title: Detect member languages
+          x-stream-index: "001"
+      title: Auto translation config
       type: object
     AutomodMode:
       description: Automod level applied to a channel type.
@@ -791,10 +813,22 @@ components:
           x-stream-index: "009"
         poor_tail:
           $ref: '#/components/schemas/PoorTail'
+          deprecated: true
+          description: 'Viewers with a connection scored under 70, by attributed cause;
+            an incident caused by the host''s own restart counts as delivery. Deprecated:
+            Use unstable_tail: the same viewers, with a host-side incident''s viewers
+            counted as source.'
+          title: Poor tail
+          x-stream-deprecated: true
+          x-stream-deprecated-message: 'Use unstable_tail: the same viewers, with
+            a host-side incident''s viewers counted as source.'
           x-stream-index: "007"
         quality:
           $ref: '#/components/schemas/Quality'
           x-stream-index: "006"
+        received_resolution:
+          $ref: '#/components/schemas/ReceivedResolution'
+          x-stream-index: "011"
         schema_version:
           type: string
           x-stream-index: "001"
@@ -804,6 +838,13 @@ components:
         source:
           $ref: '#/components/schemas/SourceHealth'
           x-stream-index: "003"
+        unstable_tail:
+          $ref: '#/components/schemas/UnstableTail'
+          description: Viewers with a connection scored under 70 (below grade B),
+            by attributed cause. Viewers of a host-side incident (quality.source_incidents)
+            count as source.
+          title: Unstable tail
+          x-stream-index: "012"
         viewers:
           $ref: '#/components/schemas/ViewerBehavior'
           x-stream-index: "005"
@@ -876,8 +917,15 @@ components:
           type: number
           x-stream-index: "006"
         poor_pct:
+          deprecated: true
+          description: 'Share of the bucket''s scored connections under 70. Deprecated:
+            Use unstable_pct, the same value.'
           format: double
+          title: Poor share
           type: number
+          x-stream-deprecated: true
+          x-stream-deprecated-message: Use unstable_pct, the same value.
+          x-stream-deprecated-renamed: unstable_pct
           x-stream-index: "007"
         sessions:
           format: int32
@@ -887,6 +935,13 @@ components:
           format: double
           type: number
           x-stream-index: "003"
+        unstable_pct:
+          description: Share of the bucket's scored connections under 70 (below grade
+            B).
+          format: double
+          title: Unstable share
+          type: number
+          x-stream-index: "008"
         watch_share_pct:
           format: double
           type: number
@@ -3401,10 +3456,26 @@ components:
           format: int32
           type: integer
           x-stream-index: "013"
+        cq_affected_by:
+          items:
+            type: string
+          type: array
+          x-stream-index: "018"
+        cq_grade:
+          type: string
+          x-stream-index: "016"
+        cq_network_score:
+          format: int32
+          type: integer
+          x-stream-index: "017"
         cq_score:
           format: int32
           type: integer
           x-stream-index: "005"
+        cq_stable_pct:
+          format: int32
+          type: integer
+          x-stream-index: "019"
         live_sessions:
           format: int32
           type: integer
@@ -3461,6 +3532,18 @@ components:
         browser_version:
           type: string
           x-stream-index: "011"
+        cq_affected_by:
+          items:
+            type: string
+          type: array
+          x-stream-index: "025"
+        cq_grade:
+          type: string
+          x-stream-index: "018"
+        cq_network_score:
+          format: int32
+          type: integer
+          x-stream-index: "024"
         cq_score:
           format: int32
           type: integer
@@ -3481,25 +3564,25 @@ components:
           x-stream-index: "004"
         freezes_duration_ms:
           type: integer
-          x-stream-index: "020"
+          x-stream-index: "021"
         ingress:
           type: string
-          x-stream-index: "022"
+          x-stream-index: "023"
         is_live:
           type: boolean
           x-stream-index: "005"
         jitter_ms:
           type: integer
-          x-stream-index: "018"
+          x-stream-index: "019"
         latency_ms:
           type: integer
-          x-stream-index: "019"
+          x-stream-index: "020"
         location:
           $ref: '#/components/schemas/CallStatsLocation'
           x-stream-index: "015"
         os:
           type: string
-          x-stream-index: "021"
+          x-stream-index: "022"
         published_tracks:
           $ref: '#/components/schemas/PublishedTrackFlags'
           x-stream-index: "016"
@@ -3552,7 +3635,7 @@ components:
           x-stream-index: "003.001"
         type:
           default: call.stats_report_ready
-          description: The type of event, "call.report_ready" in this case
+          description: The type of event, "call.stats_report_ready" in this case
           title: Event Type
           type: string
           x-stream-index: "001.001"
@@ -3577,7 +3660,7 @@ components:
         call_duration_seconds:
           format: int32
           type: integer
-          x-stream-index: "008"
+          x-stream-index: "009"
         call_session_id:
           type: string
           x-stream-index: "002"
@@ -3587,7 +3670,7 @@ components:
         created_at:
           format: date-time
           type: number
-          x-stream-index: "007"
+          x-stream-index: "008"
         first_stats_time:
           format: date-time
           type: number
@@ -3595,6 +3678,9 @@ components:
         min_user_rating:
           format: int32
           type: integer
+          x-stream-index: "007"
+        quality_grade:
+          type: string
           x-stream-index: "006"
         quality_score:
           format: int32
@@ -4002,6 +4088,9 @@ components:
             type: string
           type: array
           x-stream-index: 001.002.029
+        auto_translation:
+          $ref: '#/components/schemas/AutoTranslationConfig'
+          x-stream-index: 001.002.037
         automod:
           $ref: '#/components/schemas/AutomodMode'
           x-stream-index: 001.002.024
@@ -4065,6 +4154,18 @@ components:
           format: int32
           type: integer
           x-stream-index: 001.002.023
+        message_delete_window:
+          format: int32
+          maximum: 31536000
+          minimum: 0
+          type: integer
+          x-stream-index: 001.002.039
+        message_edit_window:
+          format: int32
+          maximum: 31536000
+          minimum: 0
+          type: integer
+          x-stream-index: 001.002.038
         message_retention:
           type: string
           x-stream-index: 001.002.022
@@ -4201,6 +4302,8 @@ components:
       - automod_behavior
       - skip_last_msg_update_for_system_msgs
       - voice_transcription
+      - message_edit_window
+      - message_delete_window
       - commands
       type: object
     ChannelForkSummary:
@@ -4511,6 +4614,7 @@ components:
       - share-location
       - skip-slow-mode
       - slow-mode
+      - transcribe-voice-message
       - typing-events
       - update-any-message
       - update-channel
@@ -4560,6 +4664,7 @@ components:
         share-location: Ability to share location.
         skip-slow-mode: Ability to skip the slow mode when it's active.
         slow-mode: Indicates that channel slow mode is active.
+        transcribe-voice-message: Ability to transcribe voice recordings on demand.
         typing-events: Ability to send and receive typing events.
         update-any-message: Ability to update any message in the channel.
         update-channel: Ability to update channel data.
@@ -5236,6 +5341,26 @@ components:
           x-stream-index: "001"
       required:
       - status
+      type: object
+    ConcurrencyBuckets:
+      properties:
+        bucket_minutes:
+          format: int32
+          type: integer
+          x-stream-index: "002"
+        max:
+          items:
+            format: int32
+            type: integer
+          type: array
+          x-stream-index: "003"
+        start:
+          type: string
+          x-stream-index: "001"
+      required:
+      - start
+      - bucket_minutes
+      - max
       type: object
     ConcurrencyMinute:
       properties:
@@ -5920,8 +6045,15 @@ components:
           type: number
           x-stream-index: "001.006"
         poor_pct:
+          deprecated: true
+          description: 'Share of the bucket''s scored connections under 70. Deprecated:
+            Use unstable_pct, the same value.'
           format: double
+          title: Poor share
           type: number
+          x-stream-deprecated: true
+          x-stream-deprecated-message: Use unstable_pct, the same value.
+          x-stream-deprecated-renamed: unstable_pct
           x-stream-index: "001.007"
         sessions:
           format: int32
@@ -5931,6 +6063,13 @@ components:
           format: double
           type: number
           x-stream-index: "001.003"
+        unstable_pct:
+          description: Share of the bucket's scored connections under 70 (below grade
+            B).
+          format: double
+          title: Unstable share
+          type: number
+          x-stream-index: "001.008"
         watch_share_pct:
           format: double
           type: number
@@ -5939,6 +6078,31 @@ components:
       - key
       - sessions
       - outlier
+      type: object
+    DetectMemberLanguagesConfig:
+      description: How auto translation picks target languages from the languages
+        of the channel's members
+      properties:
+        max_languages:
+          description: Number of most common member languages to translate into, next
+            to the channel's auto_translation_language. The author's language is skipped
+            without picking another. Between 1 and 5, defaults to 2
+          format: int32
+          maximum: 5
+          minimum: 1
+          title: Max languages
+          type: integer
+          x-stream-index: "001"
+        min_member_share:
+          description: Percentage of all channel members that must have that language
+            set for it to be picked. Between 0 and 100, defaults to 0
+          format: int32
+          maximum: 100
+          minimum: 0
+          title: Min member share
+          type: integer
+          x-stream-index: "002"
+      title: Detect member languages config
       type: object
     DeviceResponse:
       description: An object representing a device which can receive push notifications.
@@ -6279,6 +6443,9 @@ components:
             type: string
           type: array
           x-stream-index: "008"
+        video:
+          type: string
+          x-stream-index: "016"
       required:
       - source_file
       - getstats_snapshots
@@ -6662,7 +6829,7 @@ components:
       nullable: true
       properties:
         blocks:
-          description: Array of blocked user object
+          description: Blocked users on this page, oldest block first
           items:
             $ref: '#/components/schemas/BlockedUserResponse'
           title: Blocks
@@ -6673,6 +6840,11 @@ components:
           title: Duration
           type: string
           x-stream-index: "002.001"
+        next:
+          description: Cursor for the next page. Absent on the last page
+          title: Next
+          type: string
+          x-stream-index: "003"
       required:
       - blocks
       - duration
@@ -7176,6 +7348,33 @@ components:
       - duration
       title: Response
       type: object
+    GradeShares:
+      properties:
+        a:
+          format: double
+          type: number
+          x-stream-index: "001"
+        b:
+          format: double
+          type: number
+          x-stream-index: "002"
+        c:
+          format: double
+          type: number
+          x-stream-index: "003"
+        d:
+          format: double
+          type: number
+          x-stream-index: "004"
+        e:
+          format: double
+          type: number
+          x-stream-index: "005"
+        f:
+          format: double
+          type: number
+          x-stream-index: "006"
+      type: object
     GroupedStatsResponse:
       nullable: true
       properties:
@@ -7189,6 +7388,94 @@ components:
       required:
       - name
       - unique
+      type: object
+    HLSPlaybackStats:
+      properties:
+        bitrate_kbps:
+          format: int32
+          minimum: 0
+          type: integer
+          x-stream-index: "006"
+        buffer_length_ms:
+          format: int32
+          minimum: 0
+          type: integer
+          x-stream-index: "007"
+        dropped_frames:
+          format: int32
+          minimum: 0
+          type: integer
+          x-stream-index: "005"
+        height:
+          format: int32
+          minimum: 0
+          type: integer
+          x-stream-index: "010"
+        live_latency_ms:
+          format: int32
+          minimum: 0
+          type: integer
+          x-stream-index: "008"
+        max_stall_duration_ms:
+          format: int64
+          minimum: 0
+          type: integer
+          x-stream-index: "004"
+        stall_count:
+          format: int32
+          minimum: 0
+          type: integer
+          x-stream-index: "002"
+        stall_duration_ms:
+          format: int64
+          minimum: 0
+          type: integer
+          x-stream-index: "003"
+        watch_duration_ms:
+          format: int64
+          minimum: 0
+          type: integer
+          x-stream-index: "001"
+        width:
+          format: int32
+          minimum: 0
+          type: integer
+          x-stream-index: "009"
+      required:
+      - watch_duration_ms
+      - stall_count
+      - stall_duration_ms
+      - max_stall_duration_ms
+      - dropped_frames
+      - bitrate_kbps
+      - buffer_length_ms
+      - live_latency_ms
+      - width
+      - height
+      type: object
+    HLSPlayerEvent:
+      properties:
+        data:
+          additionalProperties: {}
+          type: object
+          x-stream-index: "003"
+        timestamp:
+          description: 'Unix time in milliseconds when the event happened on the client.
+            Not used for dating: the server dates the event at the time it receives
+            the report'
+          format: int64
+          title: Timestamp
+          type: integer
+          x-stream-index: "002"
+        type:
+          description: Event type, e.g. stall_start, stall_end, quality_change, error
+          maxLength: 64
+          title: Type
+          type: string
+          x-stream-index: "001"
+      required:
+      - type
+      - timestamp
       type: object
     HLSSettingsRequest:
       properties:
@@ -7948,6 +8235,13 @@ components:
           title: Ring
           type: boolean
           x-stream-index: "004"
+        unified_session_id:
+          description: SDK session ID for this call, the same value the SDK sends
+            for its WebRTC sessions and HLS stats reports
+          maxLength: 64
+          title: UnifiedSessionID
+          type: string
+          x-stream-index: "016"
         video:
           type: boolean
           x-stream-index: "006"
@@ -9649,13 +9943,22 @@ components:
           type: string
           x-stream-index: "002"
         reason:
-          description: 'Why this mode was chosen. One of: percentage, hint'
+          description: 'Why this mode was chosen. One of: percentage, hint, above_max,
+            platform_capacity'
           enum:
           - percentage
           - hint
+          - above_max
+          - platform_capacity
           title: Reason
           type: string
           x-stream-index: "003"
+        stats_token:
+          description: Token to send as stats_token on HLS stats reports for this
+            call session
+          title: StatsToken
+          type: string
+          x-stream-index: "004"
         type:
           description: 'Playback mode. One of: hls'
           enum:
@@ -10064,6 +10367,26 @@ components:
           type: array
           x-stream-index: "007"
       type: object
+    PublishedTracks:
+      properties:
+        audio:
+          type: boolean
+          x-stream-index: "001"
+        screenshare:
+          type: boolean
+          x-stream-index: "003"
+        screenshare_audio:
+          type: boolean
+          x-stream-index: "004"
+        video:
+          type: boolean
+          x-stream-index: "002"
+      required:
+      - audio
+      - video
+      - screenshare
+      - screenshare_audio
+      type: object
     PublisherSession:
       nullable: true
       properties:
@@ -10090,6 +10413,9 @@ components:
         os:
           type: string
           x-stream-index: "005"
+        published_tracks:
+          $ref: '#/components/schemas/PublishedTracks'
+          x-stream-index: "013"
         send_quality_score:
           format: double
           type: number
@@ -10339,10 +10665,36 @@ components:
         connection_avg_latency_ms:
           $ref: '#/components/schemas/Percentiles'
           x-stream-index: "006"
-        interruption_incidents:
+        delivery_incidents:
+          description: 'The interruption incidents not caused by the host: viewers
+            interrupted at once by delivery.'
           items:
             $ref: '#/components/schemas/Incident'
+          title: Delivery incidents
           type: array
+          x-stream-index: "012"
+        grade_shares_by_connection_pct:
+          $ref: '#/components/schemas/GradeShares'
+          description: Share of scored connections in each quality grade, A to F.
+          title: Grade shares by connection
+          x-stream-index: "010"
+        grade_shares_by_watch_time_pct:
+          $ref: '#/components/schemas/GradeShares'
+          description: Share of scored watch time in each quality grade, A to F.
+          title: Grade shares by watch time
+          x-stream-index: "011"
+        interruption_incidents:
+          deprecated: true
+          description: 'Windows where many viewers were interrupted at once, host-side
+            restarts included. Deprecated: Use delivery_incidents and source_incidents,
+            which split these incidents in two.'
+          items:
+            $ref: '#/components/schemas/Incident'
+          title: Interruption incidents
+          type: array
+          x-stream-deprecated: true
+          x-stream-deprecated-message: Use delivery_incidents and source_incidents,
+            which split these incidents in two.
           x-stream-index: "007"
         p5_quality_score:
           format: double
@@ -10354,10 +10706,35 @@ components:
           x-stream-index: "004"
         score_bands_by_connection_pct:
           $ref: '#/components/schemas/ScoreBands'
+          deprecated: true
+          description: 'Share of scored connections that were good (90+), ok (70-89)
+            and poor (under 70). Deprecated: Use grade_shares_by_connection_pct: good
+            is grade A, ok grade B, poor grades C to F.'
+          title: Score bands by connection
+          x-stream-deprecated: true
+          x-stream-deprecated-message: 'Use grade_shares_by_connection_pct: good is
+            grade A, ok grade B, poor grades C to F.'
           x-stream-index: "001"
         score_bands_by_watch_time_pct:
           $ref: '#/components/schemas/ScoreBands'
+          deprecated: true
+          description: 'Share of scored watch time that was good (90+), ok (70-89)
+            and poor (under 70). Deprecated: Use grade_shares_by_watch_time_pct: good
+            is grade A, ok grade B, poor grades C to F.'
+          title: Score bands by watch time
+          x-stream-deprecated: true
+          x-stream-deprecated-message: 'Use grade_shares_by_watch_time_pct: good is
+            grade A, ok grade B, poor grades C to F.'
           x-stream-index: "002"
+        source_incidents:
+          description: 'The interruption incidents caused by the host''s own restart:
+            viewers rejoined in sync while the host''s stream restarted on an SFU
+            that stayed up.'
+          items:
+            $ref: '#/components/schemas/Incident'
+          title: Source incidents
+          type: array
+          x-stream-index: "013"
         viewer_interruption_note:
           type: string
           x-stream-index: "009"
@@ -10380,8 +10757,12 @@ components:
             $ref: '#/components/schemas/ReportByHistogramBucket'
           type: array
           x-stream-index: "001"
+        scheme:
+          type: string
+          x-stream-index: "002"
       required:
       - histogram
+      - scheme
       type: object
     QualityScoreReportResponse:
       properties:
@@ -11629,16 +12010,16 @@ components:
           x-stream-index: "001"
         id_gt:
           type: string
-          x-stream-index: "005.004"
+          x-stream-index: "006.004"
         id_gte:
           type: string
-          x-stream-index: "005.003"
+          x-stream-index: "006.003"
         id_lt:
           type: string
-          x-stream-index: "005.006"
+          x-stream-index: "006.006"
         id_lte:
           type: string
-          x-stream-index: "005.005"
+          x-stream-index: "006.005"
         include_deactivated_users:
           type: boolean
           x-stream-index: "004"
@@ -11647,13 +12028,13 @@ components:
           maximum: 100
           minimum: 0
           type: integer
-          x-stream-index: "005.001"
+          x-stream-index: "006.001"
         offset:
           format: int32
           maximum: 1000
           minimum: 0
           type: integer
-          x-stream-index: "005.002"
+          x-stream-index: "006.002"
         presence:
           type: boolean
           x-stream-index: "003"
@@ -12043,6 +12424,63 @@ components:
       required:
       - enabled
       type: object
+    ReceivedResolution:
+      properties:
+        coverage:
+          $ref: '#/components/schemas/ReceivedResolutionCoverage'
+          x-stream-index: "005"
+        note:
+          type: string
+          x-stream-index: "006"
+        publisher_seconds_by_tier:
+          additionalProperties:
+            format: int64
+            type: integer
+          type: object
+          x-stream-index: "004"
+        viewer_bytes_by_tier:
+          additionalProperties:
+            format: int64
+            type: integer
+          type: object
+          x-stream-index: "003"
+        viewer_seconds_by_tier:
+          additionalProperties:
+            format: int64
+            type: integer
+          type: object
+          x-stream-index: "001"
+        viewers_by_max_tier:
+          additionalProperties:
+            format: int64
+            type: integer
+          type: object
+          x-stream-index: "002"
+      required:
+      - coverage
+      - note
+      type: object
+    ReceivedResolutionCoverage:
+      properties:
+        absent_reason:
+          type: string
+          x-stream-index: "004"
+        sfus:
+          format: int32
+          type: integer
+          x-stream-index: "002"
+        usage_reports_found:
+          type: boolean
+          x-stream-index: "001"
+        user_sessions:
+          format: int32
+          type: integer
+          x-stream-index: "003"
+      required:
+      - usage_reports_found
+      - sfus
+      - user_sessions
+      type: object
     RecordSettingsRequest:
       properties:
         audio_only:
@@ -12264,6 +12702,134 @@ components:
       required:
       - duration
       title: ReportClientEventResponse
+      type: object
+    ReportHLSStatsRequest:
+      nullable: true
+      properties:
+        browser:
+          maxLength: 64
+          type: string
+          x-stream-index: "011"
+        browser_version:
+          maxLength: 64
+          type: string
+          x-stream-index: "012"
+        call_session_id:
+          description: Call session the viewer is watching
+          maxLength: 64
+          title: CallSessionID
+          type: string
+          x-stream-index: "004"
+        end_reason:
+          description: 'Why playback ended, on an ended report. One of: left, error.
+            Defaults to left'
+          enum:
+          - left
+          - error
+          title: EndReason
+          type: string
+          x-stream-index: "015"
+        error_code:
+          description: Player error code when end_reason is error
+          maxLength: 128
+          title: ErrorCode
+          type: string
+          x-stream-index: "016"
+        events:
+          description: Player events since the previous report, shown on the participant
+            timeline
+          items:
+            $ref: '#/components/schemas/HLSPlayerEvent'
+          maxItems: 100
+          title: Events
+          type: array
+          x-stream-index: "018"
+        os:
+          maxLength: 64
+          type: string
+          x-stream-index: "013"
+        os_version:
+          maxLength: 64
+          type: string
+          x-stream-index: "014"
+        sdk:
+          maxLength: 50
+          type: string
+          x-stream-index: "009"
+        sdk_version:
+          maxLength: 50
+          type: string
+          x-stream-index: "010"
+        stats:
+          $ref: '#/components/schemas/HLSPlaybackStats'
+          description: 'Playback stats for this playback session: a full snapshot,
+            so the latest report replaces earlier ones'
+          title: Stats
+          x-stream-index: "017"
+        stats_token:
+          description: playback.stats_token from the join call response that sent
+            the viewer to HLS
+          maxLength: 2048
+          title: StatsToken
+          type: string
+          x-stream-index: "003"
+        timestamp:
+          deprecated: true
+          description: 'Client time of the report, Unix time in milliseconds (UTC)
+            Deprecated: ignored; the server dates every report at the time it receives
+            it'
+          format: int64
+          minimum: 0
+          title: Timestamp
+          type: integer
+          x-stream-deprecated: true
+          x-stream-deprecated-message: ignored; the server dates every report at the
+            time it receives it
+          x-stream-index: "008"
+        type:
+          description: 'Report type. One of: started, stats, ended'
+          enum:
+          - started
+          - stats
+          - ended
+          title: Type
+          type: string
+          x-stream-index: "007"
+        unified_session_id:
+          description: SDK session ID for this call, the same value the SDK sends
+            for its WebRTC sessions. Links the viewer's HLS and WebRTC sessions in
+            call stats
+          maxLength: 64
+          title: UnifiedSessionID
+          type: string
+          x-stream-index: "006"
+        user_session_id:
+          description: Client-generated ID of this playback session, constant from
+            started to ended
+          maxLength: 64
+          title: UserSessionID
+          type: string
+          x-stream-index: "005"
+      required:
+      - stats_token
+      - call_session_id
+      - user_session_id
+      - unified_session_id
+      - type
+      - timestamp
+      type: object
+    ReportHLSStatsResponse:
+      description: Basic response information
+      nullable: true
+      properties:
+        duration:
+          description: Duration of the request in milliseconds
+          title: Duration
+          type: string
+          x-stream-index: "001.001"
+      required:
+      - duration
+      title: Response
       type: object
     ReportResponse:
       properties:
@@ -13565,6 +14131,9 @@ components:
             $ref: '#/components/schemas/PublisherSession'
           type: array
           x-stream-index: "004"
+        screenshare_used:
+          type: boolean
+          x-stream-index: "005"
       required:
       - co_host_peak
       - interruptions
@@ -13777,16 +14346,34 @@ components:
       type: object
     StatsOptions:
       properties:
+        enable_hls_stats:
+          description: Whether to send HLS stats reports when playing the call over
+            HLS (beta)
+          title: EnableHLSStats
+          type: boolean
+          x-stream-index: "003"
         enable_rtc_stats:
+          description: Whether to send WebRTC stats reports
+          title: EnableRTCStats
           type: boolean
           x-stream-index: "002"
-        reporting_interval_ms:
+        reporting_hls_interval_ms:
+          description: How often to send HLS stats reports when playing the call over
+            HLS, in milliseconds (beta)
           format: int32
+          title: ReportingHLSIntervalMs
+          type: integer
+          x-stream-index: "004"
+        reporting_interval_ms:
+          description: How often to send WebRTC stats reports, in milliseconds
+          format: int32
+          title: ReportingIntervalMs
           type: integer
           x-stream-index: "001"
       required:
       - reporting_interval_ms
       - enable_rtc_stats
+      title: StatsOptions
       type: object
     StopAllRTMPBroadcastsResponse:
       nullable: true
@@ -14375,6 +14962,93 @@ components:
       required:
       - duration
       title: UnpinResponse
+      type: object
+    UnstableByCause:
+      properties:
+        delivery:
+          format: int32
+          type: integer
+          x-stream-index: "001"
+        edge:
+          format: int32
+          type: integer
+          x-stream-index: "002"
+        isolated_local:
+          format: int32
+          type: integer
+          x-stream-index: "004"
+        source:
+          format: int32
+          type: integer
+          x-stream-index: "003"
+        unattributed:
+          format: int32
+          type: integer
+          x-stream-index: "005"
+      required:
+      - delivery
+      - edge
+      - source
+      - isolated_local
+      - unattributed
+      type: object
+    UnstableSupporting:
+      properties:
+        delivery_incident_windows:
+          items:
+            $ref: '#/components/schemas/Incident'
+          type: array
+          x-stream-index: "001"
+        edge_outlier_zones:
+          items:
+            type: string
+          type: array
+          x-stream-index: "002"
+        source_drop_windows:
+          items:
+            $ref: '#/components/schemas/TimeWindow'
+          type: array
+          x-stream-index: "003"
+        source_incident_windows:
+          items:
+            $ref: '#/components/schemas/Incident'
+          type: array
+          x-stream-index: "004"
+      required:
+      - delivery_incident_windows
+      - edge_outlier_zones
+      - source_drop_windows
+      - source_incident_windows
+      type: object
+    UnstableTail:
+      properties:
+        note:
+          type: string
+          x-stream-index: "006"
+        stable_pct:
+          format: double
+          type: number
+          x-stream-index: "002"
+        stable_viewers:
+          format: int32
+          type: integer
+          x-stream-index: "001"
+        supporting:
+          $ref: '#/components/schemas/UnstableSupporting'
+          x-stream-index: "005"
+        unstable_by_cause:
+          $ref: '#/components/schemas/UnstableByCause'
+          x-stream-index: "004"
+        unstable_total:
+          format: int32
+          type: integer
+          x-stream-index: "003"
+      required:
+      - stable_viewers
+      - unstable_total
+      - unstable_by_cause
+      - supporting
+      - note
       type: object
     UpdateBlockListRequest:
       nullable: true
@@ -15185,20 +15859,20 @@ components:
         app_pk:
           format: int64
           type: integer
-          x-stream-index: "002"
+          x-stream-index: "003"
         created_at:
           format: date-time
           type: number
-          x-stream-index: "006"
+          x-stream-index: "007"
         group_id:
           type: string
-          x-stream-index: "003"
+          x-stream-index: "004"
         is_admin:
           type: boolean
-          x-stream-index: "005"
+          x-stream-index: "006"
         user_id:
           type: string
-          x-stream-index: "004"
+          x-stream-index: "005"
       required:
       - app_pk
       - group_id
@@ -16225,7 +16899,7 @@ components:
       type: apiKey
 info:
   title: Stream API
-  version: v241.19.2
+  version: v241.41.2
   x-stream-breaking-change-lines:
     AI-1473 (2026-10-20):
       go:
@@ -17218,6 +17892,10 @@ info:
         to the 'event' response property 'oneOf' list for the response status '201'
       - added '#/components/schemas/MessageMarkAddedEvent' to the 'WSEvent/' response
         property 'oneOf' list
+    CHA-7525 (2026-12-02):
+      go:
+      - 'MessageResponse.DeletedBy: removed'
+      - 'SearchResultMessage.DeletedBy: removed'
     FEEDS-1339 (2026-03-20):
       wire:
       - POST /api/v2/chat/channels/{type}/{id}/event added '#/components/schemas/CommentRestoredEvent'
@@ -17583,6 +18261,7 @@ info:
     - CHA-5081 (2026-10-16)
     - CHA-5082 (2026-10-16)
     - CHA-6186 (2026-10-19)
+    - CHA-7525 (2026-12-02)
     - FEEDS-1972 (2026-10-06)
     - FLU-1102 (2026-10-23)
     - FLU-1103 (2026-10-26)
@@ -17593,6 +18272,7 @@ info:
     - MOD2-1119 (2026-10-13)
     - MOD2-1482 (2026-10-02)
     - MOD2-789 (2026-10-05)
+    sdk: []
     wire:
     - AI-1473 (2026-10-20)
     - AI-1616 (2026-10-27)
@@ -18648,7 +19328,7 @@ paths:
   /api/v2/uploads/file:
     delete:
       description: |
-        Deletes previously uploaded file
+        Deletes previously uploaded file. A client can delete its own uploads; deleting another user's upload needs DeleteAttachmentGlobal for uploads of other users (by default, moderators and admins; in a multi-tenant app, within the uploader's team).
       operationId: DeleteFile
       parameters:
       - in: query
@@ -18716,7 +19396,7 @@ paths:
   /api/v2/uploads/image:
     delete:
       description: |
-        Deletes previously uploaded image
+        Deletes previously uploaded image. A client can delete its own uploads; deleting another user's upload needs DeleteAttachmentGlobal for uploads of other users (by default, moderators and admins; in a multi-tenant app, within the uploader's team).
       operationId: DeleteImage
       parameters:
       - in: query
@@ -19260,8 +19940,29 @@ paths:
   /api/v2/users/block:
     get:
       description: |
-        Get list of blocked Users
+        Returns users blocked by one user, oldest block first. Page with limit (default 500, max 500) and next.
       operationId: GetBlockedUsers
+      parameters:
+      - in: query
+        name: limit
+        schema:
+          description: Page size. Defaults to 500. Cannot exceed 500
+          format: int32
+          maximum: 500
+          minimum: 1
+          title: Limit
+          type: integer
+          writeOnly: true
+          x-stream-index: "003"
+      - in: query
+        name: next
+        schema:
+          description: Cursor from the previous page
+          maxLength: 1024
+          title: Next
+          type: string
+          writeOnly: true
+          x-stream-index: "004"
       responses:
         "200":
           content:
@@ -20132,6 +20833,58 @@ paths:
                 $ref: '#/components/schemas/APIError'
           description: Too many requests
       summary: Set call as live
+      tags:
+      - product:video
+  /api/v2/video/call/{type}/{id}/hls_stats:
+    post:
+      description: |
+        Reports HLS player lifecycle and playback stats for a viewer that join call sent to HLS playback
+      operationId: ReportHLSStats
+      parameters:
+      - in: path
+        name: type
+        required: true
+        schema:
+          description: 'Report type. One of: started, stats, ended'
+          maxLength: 64
+          title: Type
+          type: string
+          writeOnly: true
+          x-stream-index: "001.001"
+      - in: path
+        name: id
+        required: true
+        schema:
+          maxLength: 64
+          type: string
+          writeOnly: true
+          x-stream-index: "001.002"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReportHLSStatsRequest'
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReportHLSStatsResponse'
+          description: Response
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Bad request
+        "429":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Too many requests
+      summary: Report HLS playback stats
       tags:
       - product:video
   /api/v2/video/call/{type}/{id}/join:
