@@ -10884,6 +10884,17 @@ components:
           title: ID
           type: string
           x-stream-index: "001"
+        id_type:
+          description: 'What ''id'' holds for a firebase device: ''token'' (an FCM
+            registration token, the default) or ''fid'' (a Firebase Installation ID).
+            Only firebase push providers accept ''fid''. When omitted on re-registration,
+            the stored value is kept.'
+          enum:
+          - token
+          - fid
+          title: IDType
+          type: string
+          x-stream-index: "006"
         push_provider:
           $ref: '#/components/schemas/PushProviderName'
           description: Push provider
@@ -10897,12 +10908,12 @@ components:
           x-stream-index: "003"
         user:
           $ref: '#/components/schemas/UserRequest'
-          x-stream-index: "006.002"
+          x-stream-index: "007.002"
         user_id:
           description: '**Server-side only**. User ID which server acts upon'
           title: User ID
           type: string
-          x-stream-index: "006.001"
+          x-stream-index: "007.001"
         voip_token:
           description: When true the token is for Apple VoIP push notifications
           title: VoipToken
@@ -12061,6 +12072,11 @@ components:
           $ref: '#/components/schemas/UserRequest'
           x-stream-index: "005.002"
         user_id:
+          description: Server-side only. The user the delete is made for (user.id
+            works too; if both are set they must match). A soft delete records this
+            user as the deleter, so they can restore the activities client-side; without
+            it, no client can restore a server-side delete.
+          title: User ID
           type: string
           x-stream-index: "005.001"
       required:
@@ -12901,6 +12917,13 @@ components:
           title: ID
           type: string
           x-stream-index: "003"
+        id_type:
+          description: 'What ''id'' holds for a firebase device: ''token'' (an FCM
+            registration token) or ''fid'' (a Firebase Installation ID). Omitted means
+            ''token''.'
+          title: IDType
+          type: string
+          x-stream-index: "009"
         push_provider:
           $ref: '#/components/schemas/PushProviderName'
           description: Push provider
@@ -12916,7 +12939,7 @@ components:
           description: User ID
           title: UserID
           type: string
-          x-stream-index: "009"
+          x-stream-index: "010"
         voip:
           description: When true the token is for Apple VoIP push notifications
           title: Voip
@@ -38015,7 +38038,7 @@ components:
       type: apiKey
 info:
   title: Stream API
-  version: v241.41.2
+  version: v241.41.3
   x-stream-breaking-change-lines:
     AI-1473 (2026-10-20):
       go:
@@ -40640,6 +40663,16 @@ paths:
           type: boolean
           writeOnly: true
           x-stream-index: "003"
+      - in: query
+        name: user_id
+        schema:
+          description: Server-side only. The user the delete is made for. A soft delete
+            records this user as the deleter, so they can restore the activity client-side;
+            without it, no client can restore a server-side delete.
+          title: User ID
+          type: string
+          writeOnly: true
+          x-stream-index: "004.001"
       responses:
         "200":
           content:
@@ -40879,7 +40912,7 @@ paths:
   /api/v2/feeds/activities/{id}/restore:
     post:
       description: |
-        Restores a soft-deleted, moderation-removed, or shadow-blocked activity by its ID. Deleted activities can be restored by the owner (client-side). Moderation-blocked activities can only be restored server-side.
+        Restores a soft-deleted, moderation-removed, or shadow-blocked activity by its ID. Client-side, a soft-deleted activity can be restored only by the user who deleted it (for a server-side delete, the user_id it was made for); activities deleted before deleters were recorded can be restored by their author. Moderation-blocked activities can only be restored server-side.
       operationId: RestoreActivity
       parameters:
       - in: path
@@ -41923,6 +41956,16 @@ paths:
           type: boolean
           writeOnly: true
           x-stream-index: "003"
+      - in: query
+        name: user_id
+        schema:
+          description: Server-side only. The user the delete is made for. A soft delete
+            records this user as the deleter, so they can restore the comment client-side;
+            without it, no client can restore a server-side delete.
+          title: User ID
+          type: string
+          writeOnly: true
+          x-stream-index: "004.001"
       responses:
         "200":
           content:
@@ -42397,7 +42440,7 @@ paths:
   /api/v2/feeds/comments/{id}/restore:
     post:
       description: |
-        Restores a soft-deleted, moderation-removed, or shadow-blocked comment by its ID. Deleted comments can be restored client-side; that undeletes the comment and its descendants without undoing moderation on replies. Moderation-blocked comments can only be restored server-side, which also clears moderation on descendants.
+        Restores a soft-deleted, moderation-removed, or shadow-blocked comment by its ID. Client-side, a soft-deleted comment can be restored only by the user who deleted it (for a server-side delete, the user_id it was made for); comments deleted before deleters were recorded can be restored by their author. A client-side restore undeletes the comment and the descendants removed by the same delete, without undoing moderation on replies. Moderation-blocked comments can only be restored server-side, which also clears moderation on descendants.
       operationId: RestoreComment
       parameters:
       - in: path
