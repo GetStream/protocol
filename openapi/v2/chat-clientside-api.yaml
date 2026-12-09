@@ -6308,6 +6308,17 @@ components:
           title: ID
           type: string
           x-stream-index: "001"
+        id_type:
+          description: 'What ''id'' holds for a firebase device: ''token'' (an FCM
+            registration token, the default) or ''fid'' (a Firebase Installation ID).
+            Only firebase push providers accept ''fid''. When omitted on re-registration,
+            the stored value is kept.'
+          enum:
+          - token
+          - fid
+          title: IDType
+          type: string
+          x-stream-index: "006"
         push_provider:
           $ref: '#/components/schemas/PushProviderName'
           description: Push provider
@@ -7158,6 +7169,13 @@ components:
           title: ID
           type: string
           x-stream-index: "003"
+        id_type:
+          description: 'What ''id'' holds for a firebase device: ''token'' (an FCM
+            registration token) or ''fid'' (a Firebase Installation ID). Omitted means
+            ''token''.'
+          title: IDType
+          type: string
+          x-stream-index: "009"
         push_provider:
           $ref: '#/components/schemas/PushProviderName'
           description: Push provider
@@ -7173,7 +7191,7 @@ components:
           description: User ID
           title: UserID
           type: string
-          x-stream-index: "009"
+          x-stream-index: "010"
         voip:
           description: When true the token is for Apple VoIP push notifications
           title: Voip
@@ -21696,6 +21714,14 @@ components:
     SearchAllRequest:
       nullable: true
       properties:
+        channels_match_member_names:
+          description: Also match the query as a prefix of a member's name, so a channel
+            without a name, such as a one-to-one conversation, can be found by who
+            is in it. Any member's name counts, the caller's included. Defaults to
+            false
+          title: Channels match member names
+          type: boolean
+          x-stream-index: "005"
         entities:
           description: 'Which sections to search: any subset of messages, users and
             channels. Defaults to all three when omitted; must not be empty when provided.
@@ -21712,6 +21738,13 @@ components:
           title: Limit
           type: integer
           x-stream-index: "003"
+        messages_include_members:
+          description: Include the first members of each result's channel, oldest
+            first, the same members the channels section returns. Defaults to false,
+            which returns each result's channel without members
+          title: Messages include members
+          type: boolean
+          x-stream-index: "006"
         next:
           additionalProperties:
             type: string
@@ -23660,8 +23693,12 @@ components:
           description: Duration of the request in milliseconds
           title: Duration
           type: string
-          x-stream-index: "001.001"
+          x-stream-index: "002.001"
+        message:
+          $ref: '#/components/schemas/MessageResponse'
+          x-stream-index: "001"
       required:
+      - message
       - duration
       title: Response
       type: object
@@ -27514,7 +27551,7 @@ components:
       type: apiKey
 info:
   title: Stream API
-  version: v241.37.4
+  version: v241.41.3
   x-stream-breaking-change-lines:
     AI-1473 (2026-10-20):
       go:
@@ -31536,7 +31573,7 @@ paths:
   /api/v2/chat/messages/{id}/transcribe:
     post:
       description: |
-        Transcribes the voice recordings of a message that have no transcript yet. Transcription runs in the background: the transcript arrives in the attachment's voice_transcript field with message.updated. A recording that already has a transcript, or is already being transcribed, is not transcribed again
+        Transcribes the voice recordings of a message that have no transcript yet. Transcription runs in the background: the attachment's voice_transcript field gets status pending, then the transcript, each arriving with message.updated. A recording that already has a transcript, or is already being transcribed, is not transcribed again. The response returns the message with its transcripts as the request left them
 
         Sends events:
         - message.updated
@@ -32371,7 +32408,7 @@ paths:
   /api/v2/chat/search/all:
     post:
       description: |
-        Runs one free-text query across messages, users and channels and returns one envelope with a section per requested entity. The server picks the match operator, sort and scope for every section: messages are matched as full text in the channels the caller can read, users by name or username prefix, and channels by name prefix among the channels the caller is a member of. Each section carries its own opaque `next` cursor when more results exist; a section that fails is reported in its `error` field while the other sections return normally.
+        Runs one free-text query across messages, users and channels and returns one envelope with a section per requested entity. The server picks the match operator, sort and scope for every section: messages are matched as full text in the channels the caller can read, users by name or username prefix, and channels by name prefix (and member name prefix with `channels_match_member_names`) among the channels the caller is a member of. Each section carries its own opaque `next` cursor when more results exist; a section that fails is reported in its `error` field while the other sections return normally.
       operationId: SearchAll
       parameters:
       - in: query
@@ -32381,7 +32418,7 @@ paths:
             Body or URL parameter
           title: Connection ID
           type: string
-          x-stream-index: "005.003"
+          x-stream-index: "007.003"
       requestBody:
         content:
           application/json:

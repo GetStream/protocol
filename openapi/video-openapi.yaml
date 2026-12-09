@@ -653,13 +653,27 @@ components:
           format: int64
           type: integer
           x-stream-index: "010"
+        delivery_incident_windows:
+          description: Number of the day's quality.delivery_incidents.
+          format: int64
+          title: Delivery incident windows
+          type: integer
+          x-stream-index: "016"
         hours_watched:
           format: double
           type: number
           x-stream-index: "005"
         incident_windows:
+          deprecated: true
+          description: 'Number of the day''s interruption incidents, host-side restarts
+            included. Deprecated: Use delivery_incident_windows and source_incident_windows,
+            which split this count in two.'
           format: int64
+          title: Incident windows
           type: integer
+          x-stream-deprecated: true
+          x-stream-deprecated-message: Use delivery_incident_windows and source_incident_windows,
+            which split this count in two.
           x-stream-index: "011"
         max_peak_concurrent_viewers:
           format: int32
@@ -670,7 +684,18 @@ components:
           x-stream-index: "003"
         poor_viewers_by_cause:
           $ref: '#/components/schemas/PoorByCause'
+          deprecated: true
+          description: 'Sum of the day''s poor_tail.poor_by_cause. Deprecated: Use
+            unstable_viewers_by_cause, which counts a host-side incident''s viewers
+            as source.'
+          title: Poor viewers by cause
+          x-stream-deprecated: true
+          x-stream-deprecated-message: Use unstable_viewers_by_cause, which counts
+            a host-side incident's viewers as source.
           x-stream-index: "008"
+        received_resolution:
+          $ref: '#/components/schemas/RollupReceivedResolution'
+          x-stream-index: "014"
         schema_version:
           type: string
           x-stream-index: "001"
@@ -678,6 +703,12 @@ components:
           format: int64
           type: integer
           x-stream-index: "009"
+        source_incident_windows:
+          description: Number of the day's quality.source_incidents.
+          format: int64
+          title: Source incident windows
+          type: integer
+          x-stream-index: "017"
         top_broadcasts:
           items:
             $ref: '#/components/schemas/TopBroadcast'
@@ -687,6 +718,11 @@ components:
           format: int64
           type: integer
           x-stream-index: "006"
+        unstable_viewers_by_cause:
+          $ref: '#/components/schemas/UnstableByCause'
+          description: Sum of the day's unstable_tail.unstable_by_cause.
+          title: Unstable viewers by cause
+          x-stream-index: "015"
       required:
       - schema_version
       - day
@@ -717,10 +753,22 @@ components:
           x-stream-index: "009"
         poor_tail:
           $ref: '#/components/schemas/PoorTail'
+          deprecated: true
+          description: 'Viewers with a connection scored under 70, by attributed cause;
+            an incident caused by the host''s own restart counts as delivery. Deprecated:
+            Use unstable_tail: the same viewers, with a host-side incident''s viewers
+            counted as source.'
+          title: Poor tail
+          x-stream-deprecated: true
+          x-stream-deprecated-message: 'Use unstable_tail: the same viewers, with
+            a host-side incident''s viewers counted as source.'
           x-stream-index: "007"
         quality:
           $ref: '#/components/schemas/Quality'
           x-stream-index: "006"
+        received_resolution:
+          $ref: '#/components/schemas/ReceivedResolution'
+          x-stream-index: "011"
         schema_version:
           type: string
           x-stream-index: "001"
@@ -730,6 +778,13 @@ components:
         source:
           $ref: '#/components/schemas/SourceHealth'
           x-stream-index: "003"
+        unstable_tail:
+          $ref: '#/components/schemas/UnstableTail'
+          description: Viewers with a connection scored under 70 (below grade B),
+            by attributed cause. Viewers of a host-side incident (quality.source_incidents)
+            count as source.
+          title: Unstable tail
+          x-stream-index: "012"
         viewers:
           $ref: '#/components/schemas/ViewerBehavior'
           x-stream-index: "005"
@@ -802,8 +857,15 @@ components:
           type: number
           x-stream-index: "006"
         poor_pct:
+          deprecated: true
+          description: 'Share of the bucket''s scored connections under 70. Deprecated:
+            Use unstable_pct, the same value.'
           format: double
+          title: Poor share
           type: number
+          x-stream-deprecated: true
+          x-stream-deprecated-message: Use unstable_pct, the same value.
+          x-stream-deprecated-renamed: unstable_pct
           x-stream-index: "007"
         sessions:
           format: int32
@@ -813,6 +875,13 @@ components:
           format: double
           type: number
           x-stream-index: "003"
+        unstable_pct:
+          description: Share of the bucket's scored connections under 70 (below grade
+            B).
+          format: double
+          title: Unstable share
+          type: number
+          x-stream-index: "008"
         watch_share_pct:
           format: double
           type: number
@@ -3335,10 +3404,30 @@ components:
           format: int32
           type: integer
           x-stream-index: "013"
+        cq_affected_by:
+          items:
+            type: string
+          type: array
+          x-stream-index: "018"
+        cq_grade:
+          type: string
+          x-stream-index: "016"
+        cq_network_score:
+          format: int32
+          type: integer
+          x-stream-index: "017"
         cq_score:
           format: int32
           type: integer
           x-stream-index: "005"
+        cq_stable_pct:
+          format: int32
+          type: integer
+          x-stream-index: "019"
+        failed_join_attempts:
+          format: int32
+          type: integer
+          x-stream-index: "021"
         live_sessions:
           format: int32
           type: integer
@@ -3378,6 +3467,10 @@ components:
           format: int64
           type: integer
           x-stream-index: "008"
+        users_failed_to_join:
+          format: int32
+          type: integer
+          x-stream-index: "020"
       required:
       - participants
       - sessions
@@ -3395,6 +3488,18 @@ components:
         browser_version:
           type: string
           x-stream-index: "011"
+        cq_affected_by:
+          items:
+            type: string
+          type: array
+          x-stream-index: "025"
+        cq_grade:
+          type: string
+          x-stream-index: "018"
+        cq_network_score:
+          format: int32
+          type: integer
+          x-stream-index: "024"
         cq_score:
           format: int32
           type: integer
@@ -3415,25 +3520,25 @@ components:
           x-stream-index: "004"
         freezes_duration_ms:
           type: integer
-          x-stream-index: "020"
+          x-stream-index: "021"
         ingress:
           type: string
-          x-stream-index: "022"
+          x-stream-index: "023"
         is_live:
           type: boolean
           x-stream-index: "005"
         jitter_ms:
           type: integer
-          x-stream-index: "018"
+          x-stream-index: "019"
         latency_ms:
           type: integer
-          x-stream-index: "019"
+          x-stream-index: "020"
         location:
           $ref: '#/components/schemas/CallStatsLocation'
           x-stream-index: "015"
         os:
           type: string
-          x-stream-index: "021"
+          x-stream-index: "022"
         published_tracks:
           $ref: '#/components/schemas/PublishedTrackFlags'
           x-stream-index: "016"
@@ -3499,7 +3604,7 @@ components:
           x-stream-index: "003.001"
         type:
           default: call.stats_report_ready
-          description: The type of event, "call.report_ready" in this case
+          description: The type of event, "call.stats_report_ready" in this case
           title: Event Type
           type: string
           x-stream-index: "001.001"
@@ -3523,7 +3628,7 @@ components:
         call_duration_seconds:
           format: int32
           type: integer
-          x-stream-index: "008"
+          x-stream-index: "009"
         call_session_id:
           type: string
           x-stream-index: "002"
@@ -3533,7 +3638,7 @@ components:
         created_at:
           format: date-time
           type: string
-          x-stream-index: "007"
+          x-stream-index: "008"
         first_stats_time:
           format: date-time
           type: string
@@ -3541,6 +3646,9 @@ components:
         min_user_rating:
           format: int32
           type: integer
+          x-stream-index: "007"
+        quality_grade:
+          type: string
           x-stream-index: "006"
         quality_score:
           format: int32
@@ -4548,6 +4656,17 @@ components:
           title: ID
           type: string
           x-stream-index: "001"
+        id_type:
+          description: 'What ''id'' holds for a firebase device: ''token'' (an FCM
+            registration token, the default) or ''fid'' (a Firebase Installation ID).
+            Only firebase push providers accept ''fid''. When omitted on re-registration,
+            the stored value is kept.'
+          enum:
+          - token
+          - fid
+          title: IDType
+          type: string
+          x-stream-index: "006"
         push_provider:
           description: Push provider
           enum:
@@ -4565,12 +4684,12 @@ components:
           x-stream-index: "003"
         user:
           $ref: '#/components/schemas/UserRequest'
-          x-stream-index: "006.002"
+          x-stream-index: "007.002"
         user_id:
           description: '**Server-side only**. User ID which server acts upon'
           title: User ID
           type: string
-          x-stream-index: "006.001"
+          x-stream-index: "007.001"
         voip_token:
           description: When true the token is for Apple VoIP push notifications
           title: VoipToken
@@ -5043,8 +5162,15 @@ components:
           type: number
           x-stream-index: "001.006"
         poor_pct:
+          deprecated: true
+          description: 'Share of the bucket''s scored connections under 70. Deprecated:
+            Use unstable_pct, the same value.'
           format: double
+          title: Poor share
           type: number
+          x-stream-deprecated: true
+          x-stream-deprecated-message: Use unstable_pct, the same value.
+          x-stream-deprecated-renamed: unstable_pct
           x-stream-index: "001.007"
         sessions:
           format: int32
@@ -5054,6 +5180,13 @@ components:
           format: double
           type: number
           x-stream-index: "001.003"
+        unstable_pct:
+          description: Share of the bucket's scored connections under 70 (below grade
+            B).
+          format: double
+          title: Unstable share
+          type: number
+          x-stream-index: "001.008"
         watch_share_pct:
           format: double
           type: number
@@ -5103,6 +5236,13 @@ components:
           title: ID
           type: string
           x-stream-index: "003"
+        id_type:
+          description: 'What ''id'' holds for a firebase device: ''token'' (an FCM
+            registration token) or ''fid'' (a Firebase Installation ID). Omitted means
+            ''token''.'
+          title: IDType
+          type: string
+          x-stream-index: "009"
         push_provider:
           description: Push provider
           title: PushProvider
@@ -5117,7 +5257,7 @@ components:
           description: User ID
           title: UserID
           type: string
-          x-stream-index: "009"
+          x-stream-index: "010"
         voip:
           description: When true the token is for Apple VoIP push notifications
           title: Voip
@@ -5299,6 +5439,9 @@ components:
             type: string
           type: array
           x-stream-index: "008"
+        video:
+          type: string
+          x-stream-index: "016"
       required:
       - source_file
       - getstats_snapshots
@@ -5915,6 +6058,33 @@ components:
       - call
       - duration
       title: Response
+      type: object
+    GradeShares:
+      properties:
+        a:
+          format: double
+          type: number
+          x-stream-index: "001"
+        b:
+          format: double
+          type: number
+          x-stream-index: "002"
+        c:
+          format: double
+          type: number
+          x-stream-index: "003"
+        d:
+          format: double
+          type: number
+          x-stream-index: "004"
+        e:
+          format: double
+          type: number
+          x-stream-index: "005"
+        f:
+          format: double
+          type: number
+          x-stream-index: "006"
       type: object
     GroupedStatsResponse:
       nullable: true
@@ -7968,10 +8138,36 @@ components:
         connection_avg_latency_ms:
           $ref: '#/components/schemas/Percentiles'
           x-stream-index: "006"
-        interruption_incidents:
+        delivery_incidents:
+          description: 'The interruption incidents not caused by the host: viewers
+            interrupted at once by delivery.'
           items:
             $ref: '#/components/schemas/Incident'
+          title: Delivery incidents
           type: array
+          x-stream-index: "012"
+        grade_shares_by_connection_pct:
+          $ref: '#/components/schemas/GradeShares'
+          description: Share of scored connections in each quality grade, A to F.
+          title: Grade shares by connection
+          x-stream-index: "010"
+        grade_shares_by_watch_time_pct:
+          $ref: '#/components/schemas/GradeShares'
+          description: Share of scored watch time in each quality grade, A to F.
+          title: Grade shares by watch time
+          x-stream-index: "011"
+        interruption_incidents:
+          deprecated: true
+          description: 'Windows where many viewers were interrupted at once, host-side
+            restarts included. Deprecated: Use delivery_incidents and source_incidents,
+            which split these incidents in two.'
+          items:
+            $ref: '#/components/schemas/Incident'
+          title: Interruption incidents
+          type: array
+          x-stream-deprecated: true
+          x-stream-deprecated-message: Use delivery_incidents and source_incidents,
+            which split these incidents in two.
           x-stream-index: "007"
         p5_quality_score:
           format: double
@@ -7983,10 +8179,35 @@ components:
           x-stream-index: "004"
         score_bands_by_connection_pct:
           $ref: '#/components/schemas/ScoreBands'
+          deprecated: true
+          description: 'Share of scored connections that were good (90+), ok (70-89)
+            and poor (under 70). Deprecated: Use grade_shares_by_connection_pct: good
+            is grade A, ok grade B, poor grades C to F.'
+          title: Score bands by connection
+          x-stream-deprecated: true
+          x-stream-deprecated-message: 'Use grade_shares_by_connection_pct: good is
+            grade A, ok grade B, poor grades C to F.'
           x-stream-index: "001"
         score_bands_by_watch_time_pct:
           $ref: '#/components/schemas/ScoreBands'
+          deprecated: true
+          description: 'Share of scored watch time that was good (90+), ok (70-89)
+            and poor (under 70). Deprecated: Use grade_shares_by_watch_time_pct: good
+            is grade A, ok grade B, poor grades C to F.'
+          title: Score bands by watch time
+          x-stream-deprecated: true
+          x-stream-deprecated-message: 'Use grade_shares_by_watch_time_pct: good is
+            grade A, ok grade B, poor grades C to F.'
           x-stream-index: "002"
+        source_incidents:
+          description: 'The interruption incidents caused by the host''s own restart:
+            viewers rejoined in sync while the host''s stream restarted on an SFU
+            that stayed up.'
+          items:
+            $ref: '#/components/schemas/Incident'
+          title: Source incidents
+          type: array
+          x-stream-index: "013"
         viewer_interruption_note:
           type: string
           x-stream-index: "009"
@@ -8009,8 +8230,12 @@ components:
             $ref: '#/components/schemas/ReportByHistogramBucket'
           type: array
           x-stream-index: "001"
+        scheme:
+          type: string
+          x-stream-index: "002"
       required:
       - histogram
+      - scheme
       type: object
     QualityScoreReportResponse:
       properties:
@@ -9235,6 +9460,63 @@ components:
       required:
       - mode
       type: object
+    ReceivedResolution:
+      properties:
+        coverage:
+          $ref: '#/components/schemas/ReceivedResolutionCoverage'
+          x-stream-index: "005"
+        note:
+          type: string
+          x-stream-index: "006"
+        publisher_seconds_by_tier:
+          additionalProperties:
+            format: int64
+            type: integer
+          type: object
+          x-stream-index: "004"
+        viewer_bytes_by_tier:
+          additionalProperties:
+            format: int64
+            type: integer
+          type: object
+          x-stream-index: "003"
+        viewer_seconds_by_tier:
+          additionalProperties:
+            format: int64
+            type: integer
+          type: object
+          x-stream-index: "001"
+        viewers_by_max_tier:
+          additionalProperties:
+            format: int64
+            type: integer
+          type: object
+          x-stream-index: "002"
+      required:
+      - coverage
+      - note
+      type: object
+    ReceivedResolutionCoverage:
+      properties:
+        absent_reason:
+          type: string
+          x-stream-index: "004"
+        sfus:
+          format: int32
+          type: integer
+          x-stream-index: "002"
+        usage_reports_found:
+          type: boolean
+          x-stream-index: "001"
+        user_sessions:
+          format: int32
+          type: integer
+          x-stream-index: "003"
+      required:
+      - usage_reports_found
+      - sfus
+      - user_sessions
+      type: object
     RecordSettingsRequest:
       properties:
         audio_only:
@@ -9839,6 +10121,30 @@ components:
       - reason
       - deliveries
       title: RingTargetResponse
+      type: object
+    RollupReceivedResolution:
+      properties:
+        broadcasts_total:
+          format: int32
+          type: integer
+          x-stream-index: "003"
+        broadcasts_with_usage:
+          format: int32
+          type: integer
+          x-stream-index: "002"
+        note:
+          type: string
+          x-stream-index: "004"
+        viewer_seconds_by_tier:
+          additionalProperties:
+            format: int64
+            type: integer
+          type: object
+          x-stream-index: "001"
+      required:
+      - broadcasts_with_usage
+      - broadcasts_total
+      - note
       type: object
     S3Request:
       description: Config for creating Amazon S3 storage.
@@ -11360,9 +11666,23 @@ components:
           type: integer
           x-stream-index: "002"
         poor_pct:
+          deprecated: true
+          description: 'Share of the broadcast''s scored connections under 70. Deprecated:
+            Use unstable_pct, the same value.'
           format: double
+          title: Poor share
           type: number
+          x-stream-deprecated: true
+          x-stream-deprecated-message: Use unstable_pct, the same value.
+          x-stream-deprecated-renamed: unstable_pct
           x-stream-index: "004"
+        unstable_pct:
+          description: Share of the broadcast's scored connections under 70 (below
+            grade B).
+          format: double
+          title: Unstable share
+          type: number
+          x-stream-index: "005"
       required:
       - call_cid
       - peak_concurrent_viewers
@@ -11701,6 +12021,93 @@ components:
       required:
       - duration
       title: UnpinResponse
+      type: object
+    UnstableByCause:
+      properties:
+        delivery:
+          format: int32
+          type: integer
+          x-stream-index: "001"
+        edge:
+          format: int32
+          type: integer
+          x-stream-index: "002"
+        isolated_local:
+          format: int32
+          type: integer
+          x-stream-index: "004"
+        source:
+          format: int32
+          type: integer
+          x-stream-index: "003"
+        unattributed:
+          format: int32
+          type: integer
+          x-stream-index: "005"
+      required:
+      - delivery
+      - edge
+      - source
+      - isolated_local
+      - unattributed
+      type: object
+    UnstableSupporting:
+      properties:
+        delivery_incident_windows:
+          items:
+            $ref: '#/components/schemas/Incident'
+          type: array
+          x-stream-index: "001"
+        edge_outlier_zones:
+          items:
+            type: string
+          type: array
+          x-stream-index: "002"
+        source_drop_windows:
+          items:
+            $ref: '#/components/schemas/TimeWindow'
+          type: array
+          x-stream-index: "003"
+        source_incident_windows:
+          items:
+            $ref: '#/components/schemas/Incident'
+          type: array
+          x-stream-index: "004"
+      required:
+      - delivery_incident_windows
+      - edge_outlier_zones
+      - source_drop_windows
+      - source_incident_windows
+      type: object
+    UnstableTail:
+      properties:
+        note:
+          type: string
+          x-stream-index: "006"
+        stable_pct:
+          format: double
+          type: number
+          x-stream-index: "002"
+        stable_viewers:
+          format: int32
+          type: integer
+          x-stream-index: "001"
+        supporting:
+          $ref: '#/components/schemas/UnstableSupporting'
+          x-stream-index: "005"
+        unstable_by_cause:
+          $ref: '#/components/schemas/UnstableByCause'
+          x-stream-index: "004"
+        unstable_total:
+          format: int32
+          type: integer
+          x-stream-index: "003"
+      required:
+      - stable_viewers
+      - unstable_total
+      - unstable_by_cause
+      - supporting
+      - note
       type: object
     UpdateCallMembersRequest:
       description: Update call members
@@ -13323,7 +13730,7 @@ components:
       type: apiKey
 info:
   title: Stream API
-  version: v241.37.4
+  version: v241.41.3
   x-stream-breaking-change-lines:
     AI-1473 (2026-10-20):
       go:
