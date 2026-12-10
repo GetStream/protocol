@@ -4841,6 +4841,126 @@ components:
       - duration
       title: EndCallResponse
       type: object
+    FastJoinCallRequest:
+      nullable: true
+      properties:
+        create:
+          description: if true the call will be created if it doesn't exist
+          title: Create
+          type: boolean
+          x-stream-index: "002"
+        data:
+          $ref: '#/components/schemas/CallRequest'
+          x-stream-index: "003"
+        e2ee:
+          description: the encryption mode the client intends to use for this join;
+            the join is rejected if it does not match the call's encryption configuration
+          title: E2EE
+          type: boolean
+          x-stream-index: "012"
+        hint_high_scale_livestream_publisher:
+          description: if true, the participant will be marked as publsihing to large
+            audience
+          title: HintHighScaleLivestreamPublisher
+          type: boolean
+          x-stream-index: "011"
+        location:
+          description: an airport code, or auto (the default) to locate the client
+            by its IP address
+          title: Location
+          type: string
+          x-stream-index: "008"
+        members_limit:
+          format: int32
+          maximum: 100
+          minimum: 0
+          title: The amount of members that should be returned
+          type: integer
+          x-stream-index: "007"
+        migrating_from:
+          description: If the participant is migrating from another SFU, then this
+            is the ID of the previous SFU; it is returned last
+          title: MigratingFrom
+          type: string
+          x-stream-index: "009"
+        migrating_from_list:
+          description: SFU IDs to return after every other SFU, such as those of an
+            earlier fast_join the client could not join; they are still returned when
+            there are no others
+          items:
+            type: string
+          maxItems: 50
+          title: MigratingFromList
+          type: array
+          x-stream-index: "010"
+        notify:
+          type: boolean
+          x-stream-index: "005"
+        ring:
+          description: if true and the call is created, the notification will include
+            ring=true
+          title: Ring
+          type: boolean
+          x-stream-index: "004"
+        user_details:
+          $ref: '#/components/schemas/ConnectUserDetailsRequest'
+          description: the user_details of the websocket connect, with the token's
+            user id. If the user does not exist yet, fast_join creates it from them
+            as the connect would; an existing user is not changed
+          title: User Details
+          x-stream-index: "013"
+        video:
+          type: boolean
+          x-stream-index: "006"
+      title: FastJoinCallRequest
+      type: object
+    FastJoinCallResponse:
+      nullable: true
+      properties:
+        call:
+          $ref: '#/components/schemas/CallResponse'
+          x-stream-index: "001.001"
+        candidates:
+          description: up to 5 SFUs, best first; the client joins the first that accepts
+            it
+          items:
+            $ref: '#/components/schemas/SFUCandidate'
+          title: Candidates
+          type: array
+          x-stream-index: "003"
+        created:
+          title: Created
+          type: boolean
+          x-stream-index: "002"
+        duration:
+          type: string
+          x-stream-index: "005.001"
+        members:
+          items:
+            $ref: '#/components/schemas/MemberResponse'
+          type: array
+          x-stream-index: "001.002"
+        membership:
+          $ref: '#/components/schemas/MemberResponse'
+          x-stream-index: "001.003"
+        own_capabilities:
+          items:
+            $ref: '#/components/schemas/OwnCapability'
+          type: array
+          x-stream-index: "001.004"
+        stats_options:
+          $ref: '#/components/schemas/StatsOptions'
+          x-stream-index: "004"
+      required:
+      - call
+      - members
+      - own_capabilities
+      - created
+      - candidates
+      - stats_options
+      - duration
+      title: FastJoinCallResponse
+      type: object
     FileUploadConfig:
       properties:
         allowed_file_extensions:
@@ -9298,6 +9418,38 @@ components:
       required:
       - daily
       type: object
+    SFUCandidate:
+      description: An SFU the client may join, with its token and ICE servers
+      properties:
+        ice_servers:
+          description: ICE servers for this SFU
+          items:
+            $ref: '#/components/schemas/ICEServerResponse'
+          title: ICEServers
+          type: array
+          x-stream-index: "003"
+        selection_reason:
+          description: why this candidate was ordered here (for example pinned, call_affinity,
+            or geoip_nearest)
+          title: SelectionReason
+          type: string
+          x-stream-index: "004"
+        server:
+          $ref: '#/components/schemas/SFUResponse'
+          description: the SFU
+          title: Server
+          x-stream-index: "001"
+        token:
+          description: the SFU token for this SFU
+          title: Token
+          type: string
+          x-stream-index: "002"
+      required:
+      - server
+      - token
+      - ice_servers
+      title: SFUCandidate
+      type: object
     SFULocationResponse:
       properties:
         coordinates:
@@ -12347,7 +12499,7 @@ components:
       type: apiKey
 info:
   title: Stream API
-  version: v241.42.0
+  version: v241.42.1
   x-stream-breaking-change-lines:
     AI-1473 (2026-10-20):
       go:
@@ -14372,6 +14524,61 @@ paths:
                 $ref: '#/components/schemas/APIError'
           description: Too many requests
       summary: Send custom event
+      tags:
+      - product:video
+  /video/call/{type}/{id}/fast_join:
+    post:
+      description: |
+        Request to join a call without waiting for an SFU: returns up to 5 SFUs, best first, each with the token and ICE servers to join it with FastJoin
+      operationId: FastJoinCall
+      parameters:
+      - in: path
+        name: type
+        required: true
+        schema:
+          description: The type of call
+          maxLength: 64
+          title: Type
+          type: string
+          writeOnly: true
+          x-stream-index: "001.001"
+      - in: path
+        name: id
+        required: true
+        schema:
+          description: Call ID
+          maxLength: 64
+          title: ID
+          type: string
+          writeOnly: true
+          x-stream-index: "001.002"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FastJoinCallRequest'
+        description: FastJoinCallRequest
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FastJoinCallResponse'
+          description: FastJoinCallResponse
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Bad request
+        "429":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Too many requests
+      summary: Fast join call
       tags:
       - product:video
   /video/call/{type}/{id}/feedback:
