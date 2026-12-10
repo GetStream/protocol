@@ -10241,7 +10241,7 @@ components:
           description: Duration of the request in milliseconds
           title: Duration
           type: string
-          x-stream-index: "009.001"
+          x-stream-index: "010.001"
         id:
           type: string
           x-stream-index: "001"
@@ -10262,6 +10262,11 @@ components:
           format: date-time
           type: number
           x-stream-index: "008"
+        validation_errors:
+          items:
+            $ref: '#/components/schemas/ImportV2FileValidationErrors'
+          type: array
+          x-stream-index: "009"
       required:
       - id
       - app_pk
@@ -11101,6 +11106,43 @@ components:
       - prev_state
       - next_state
       type: object
+    ImportV2FileValidationErrors:
+      description: The validation failures of one import file, grouped by reason
+      properties:
+        errors:
+          description: One entry per distinct reason, in order of first failing line.
+            At most 50 reasons are listed per import, so a file can have total > 0
+            and no entries
+          items:
+            $ref: '#/components/schemas/ImportV2ValidationError'
+          title: Errors
+          type: array
+          x-stream-index: "004"
+        file:
+          description: Path of the file in the import source
+          title: File
+          type: string
+          x-stream-index: "001"
+        stopped_early:
+          description: Validation of the file stopped early, or its failures were
+            too many to summarise in full, so the file may hold more failing rows
+            than total
+          title: Stopped early
+          type: boolean
+          x-stream-index: "003"
+        total:
+          description: Number of failing rows recorded for the file
+          format: int32
+          title: Total
+          type: integer
+          x-stream-index: "002"
+      required:
+      - file
+      - total
+      - stopped_early
+      - errors
+      title: ImportV2FileValidationErrors
+      type: object
     ImportV2TaskItem:
       properties:
         app_pk:
@@ -11131,6 +11173,11 @@ components:
           format: date-time
           type: number
           x-stream-index: "008"
+        validation_errors:
+          items:
+            $ref: '#/components/schemas/ImportV2FileValidationErrors'
+          type: array
+          x-stream-index: "009"
       required:
       - id
       - app_pk
@@ -11175,6 +11222,43 @@ components:
         region:
           type: string
           x-stream-index: "001"
+      type: object
+    ImportV2ValidationError:
+      description: One validation failure reason in an import file and the lines that
+        failed with it
+      properties:
+        count:
+          description: Number of failures with this reason, including those not listed
+            in lines
+          format: int32
+          title: Count
+          type: integer
+          x-stream-index: "003"
+        item_type:
+          description: Type of the failing rows, e.g. user or activity. Empty when
+            the whole file failed
+          title: Item type
+          type: string
+          x-stream-index: "001"
+        lines:
+          description: 1-based file lines that failed with this reason, at most 100.
+            Empty when the whole file failed
+          items:
+            format: int32
+            type: integer
+          title: Lines
+          type: array
+          x-stream-index: "004"
+        reason:
+          description: Why the rows failed
+          title: Reason
+          type: string
+          x-stream-index: "002"
+      required:
+      - reason
+      - count
+      - lines
+      title: ImportV2ValidationError
       type: object
     Incident:
       properties:
@@ -23010,7 +23094,7 @@ components:
       type: apiKey
 info:
   title: Stream API
-  version: v241.42.0
+  version: v241.42.1
   x-stream-breaking-change-lines:
     AI-1473 (2026-10-20):
       go:
