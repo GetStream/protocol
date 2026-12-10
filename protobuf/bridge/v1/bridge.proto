@@ -1,0 +1,181 @@
+syntax = "proto3";
+
+package stream.bridge.v1;
+
+option csharp_namespace = "Stream.Bridge.V1";
+option go_package = "github.com/GetStream/protocol/protobuf/bridge/v1";
+option java_multiple_files = true;
+option java_outer_classname = "BridgeV1";
+
+// ChatBridge is served by the Router and called by Chat shards. Chat sends
+// staff messages and channel events for bridged (for example WhatsApp)
+// channels; the Router forwards them to the external network.
+//
+// The caller's identity is not part of any request. It comes from the
+// X-Stream-Client-Spiffe-Id header set by the mTLS load balancer, which
+// overwrites any value the caller sends. The header only proves that the
+// caller is Chat; it does not authorize a particular app. A call with an empty
+// or missing header is refused with UNAUTHENTICATED.
+//
+// Business refusals (opted out, messaging window closed, number not owned) are
+// not gRPC errors: the Router accepts the event and writes the refusal onto the
+// Chat message. gRPC errors mean the event was not handled. Chat retries on
+// UNAVAILABLE, DEADLINE_EXCEEDED and RESOURCE_EXHAUSTED; any other error is
+// permanent.
+service ChatBridge {
+  // Deliver sends one event per call. The Router answers as soon as the event
+  // is stored; the outcome is written back onto the Chat message later.
+  rpc Deliver(DeliverRequest) returns (DeliverResponse);
+
+  // SendTyping forwards a typing indicator. Best effort: not stored, not
+  // retried, not deduplicated.
+  rpc SendTyping(SendTypingRequest) returns (SendTypingResponse);
+}
+
+// DeliverRequest carries exactly one event for one bridged channel.
+//
+// Events can arrive out of order. A MessageDeleted for an unknown message_id
+// is remembered for 3 days, and a later MessageNew with that id is IGNORED.
+// Events for a frozen or deleted channel are IGNORED.
+//
+// Chat retries a failed event for up to 30 minutes. The Router never drops an
+// event as stale (by occurred_at_ms) while it is inside the 3-day dedupe
+// window, so a late retry is still handled.
+message DeliverRequest {
+  // Deduplication key. The Router keeps keys for 3 days and answers repeats
+  // with STATUS_DUPLICATE, so retries never send twice. The message id for message events, the delivery task id for
+  // all other events: retries share a key, separate events do not.
+  string idempotency_key = 1;
+  // Chat application id that owns the channel.
+  string app_id = 2;
+  // Bridged channel, as "type:id". Must be empty for UserDeleted, which is
+  // app-level; the Router rejects a UserDeleted with a channel_cid with
+  // INVALID_ARGUMENT. Required for every other event.
+  string channel_cid = 3;
+  // When the event happened in Chat, in Unix milliseconds. Used to order
+  // events that arrive out of order.
+  int64 occurred_at_ms = 4;
+
+  // The event. Exactly one must be set.
+  oneof event {
+    MessageNew message_new = 10;
+    MessageDeleted message_deleted = 11;
+    MessageRead message_read = 12;
+    ChannelFrozen channel_frozen = 13;
+    ChannelDeleted channel_deleted = 14;
+    UserDeleted user_deleted = 15;
+    MessageReaction message_reaction = 16;
+  }
+}
+
+// MessageNew is a new staff message to send to the external user.
+message MessageNew {
+  // Chat message id. The Router writes delivery results back onto it.
+  string message_id = 1;
+  // Chat user id of the staff member who sent the message.
+  string sender_user_id = 2;
+  // Message text.
+  string text = 3;
+  // Files attached to the message, in display order.
+  repeated Attachment attachments = 4;
+  // Chat message id this message replies to; becomes the WhatsApp
+  // context.message_id. Empty when not a reply.
+  string reply_to_message_id = 5;
+  // Opaque value passed to Meta as biz_opaque_callback_data and returned on
+  // status webhooks. Empty when not set.
+  string callback_data = 6;
+  // Silent message: do not notify the recipient where the network allows it.
+  bool silent = 7;
+}
+
+// Attachment is one file on a MessageNew.
+message Attachment {
+  // Attachment kind: image, file, video or audio.
+  string type = 1;
+  // URL the Router downloads the file from.
+  string url = 2;
+  // MIME type, for example image/jpeg.
+  string mime_type = 3;
+  // File name shown to the recipient.
+  string name = 4;
+}
+
+// MessageDeleted removes a previously sent message. If the Router has not seen
+// message_id yet, it remembers the delete for 3 days and IGNOREs a later
+// MessageNew with that id.
+message MessageDeleted {
+  // Chat message id of the deleted message.
+  string message_id = 1;
+}
+
+// MessageRead tells the Router that a staff user read the channel up to a
+// message, so it can send a read receipt.
+message MessageRead {
+  // Chat user id of the reader.
+  string user_id = 1;
+  // Chat message id of the newest message the user has read.
+  string last_read_message_id = 2;
+}
+
+// ChannelFrozen reports a change of the channel's frozen flag. Frozen means
+// the conversation is closed; events for a frozen channel are IGNORED.
+message ChannelFrozen {
+  // True when the channel was frozen, false when unfrozen.
+  bool frozen = 1;
+}
+
+// ChannelDeleted reports that the channel was deleted. Later events for it are
+// IGNORED.
+message ChannelDeleted {
+}
+
+// UserDeleted reports that a Chat user was deleted. It is app-level:
+// DeliverRequest.channel_cid must be empty, or the Router rejects the call with
+// INVALID_ARGUMENT.
+message UserDeleted {
+  // Chat user id of the deleted user.
+  string user_id = 1;
+}
+
+// MessageReaction adds or removes a staff reaction on a message.
+message MessageReaction {
+  // Chat message id the reaction is on.
+  string message_id = 1;
+  // Reaction emoji.
+  string emoji = 2;
+  // True when the reaction was removed, false when added.
+  bool removed = 3;
+}
+
+// DeliverResponse reports how the Router handled the event. Chat treats every
+// status as success; DUPLICATE and IGNORED only feed metrics.
+message DeliverResponse {
+  // Status is the outcome of Deliver.
+  enum Status {
+    STATUS_UNSPECIFIED = 0;
+    // Stored durably; the result is written to the Chat message later.
+    STATUS_ACCEPTED = 1;
+    // This idempotency_key was already seen in the last 3 days.
+    STATUS_DUPLICATE = 2;
+    // Dropped on purpose: for example the channel is not bridged, is frozen or
+    // deleted, or the message was already deleted.
+    STATUS_IGNORED = 3;
+  }
+
+  // Outcome of the call.
+  Status status = 1;
+}
+
+// SendTypingRequest forwards a staff typing indicator.
+message SendTypingRequest {
+  // Chat application id that owns the channel.
+  string app_id = 1;
+  // Bridged channel, as "type:id".
+  string channel_cid = 2;
+  // Chat user id of the staff member who is typing.
+  string user_id = 3;
+}
+
+// SendTypingResponse is empty.
+message SendTypingResponse {
+}
