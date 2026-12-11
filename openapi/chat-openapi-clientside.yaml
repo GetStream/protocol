@@ -10310,6 +10310,98 @@ components:
       x-stream-is-event: true
       x-stream-throttle-group: critical
       x-stream-ws-base-event-name: VideoEvent
+    NotificationSoftUnreadClearedEvent:
+      description: Emitted to a user when their soft unread flag on a channel is cleared
+        by their own activity (sending a message, reacting) or by a truncation. Carries
+        the user's unread totals after the clear. It does not mean the channel was
+        read.
+      nullable: true
+      properties:
+        channel_id:
+          description: The ID of the channel whose soft unread flag was cleared
+          title: Channel ID
+          type: string
+          x-stream-index: 001.002.002
+        channel_type:
+          description: The type of the channel whose soft unread flag was cleared
+          title: Channel Type
+          type: string
+          x-stream-index: 001.002.001
+        cid:
+          description: The CID of the channel whose soft unread flag was cleared
+          title: Channel CID
+          type: string
+          x-stream-index: 001.001.002
+        created_at:
+          description: Date/time of creation
+          format: date-time
+          title: Created at
+          type: string
+          x-stream-index: 001.001.001.003
+        custom:
+          additionalProperties: {}
+          type: object
+          x-stream-index: 001.001.001.007
+        grouped_unread_channels:
+          additionalProperties:
+            format: int32
+            type: integer
+          description: The unread channel count per unread bucket, for apps with grouped
+            unread counts
+          title: Grouped Unread Channels
+          type: object
+          x-stream-index: "006"
+        received_at:
+          format: date-time
+          type: string
+          x-stream-index: 001.001.001.004
+        total_unread_count:
+          description: The total number of unread messages
+          format: int32
+          title: Total Unread Count
+          type: integer
+          x-stream-index: "004"
+        type:
+          default: notification.soft_unread_cleared
+          description: 'The type of event: "notification.soft_unread_cleared" in this
+            case'
+          title: Event Type
+          type: string
+          x-stream-index: 001.001.001.002
+        unread_channels:
+          description: The number of unread channels
+          format: int32
+          title: Unread Channels
+          type: integer
+          x-stream-index: "005"
+        unread_count:
+          description: The total number of unread messages
+          format: int32
+          title: Unread Count
+          type: integer
+          x-stream-index: "003"
+        unread_threads:
+          description: The number of unread threads
+          format: int32
+          title: Unread Threads
+          type: integer
+          x-stream-index: "007"
+        user:
+          $ref: '#/components/schemas/UserResponseCommonFields'
+          description: The user whose soft unread flag was cleared
+          title: User
+          x-stream-index: "002.001"
+      required:
+      - type
+      - created_at
+      - custom
+      title: NotificationSoftUnreadClearedEvent
+      type: object
+      x-stream-event-client-type: true
+      x-stream-event-doc-group: other
+      x-stream-is-event: true
+      x-stream-throttle-group: critical
+      x-stream-ws-base-event-name: VideoEvent
     NotificationThreadMessageNewEvent:
       description: Emitted when a new message was sent to a thread.
       nullable: true
@@ -19665,6 +19757,7 @@ components:
           notification.mutes_updated: '#/components/schemas/NotificationMutesUpdatedEvent'
           notification.reminder_due: '#/components/schemas/ReminderNotificationEvent'
           notification.removed_from_channel: '#/components/schemas/NotificationRemovedFromChannelEvent'
+          notification.soft_unread_cleared: '#/components/schemas/NotificationSoftUnreadClearedEvent'
           notification.thread_message_new: '#/components/schemas/NotificationThreadMessageNewEvent'
           poll.closed: '#/components/schemas/PollClosedEvent'
           poll.deleted: '#/components/schemas/PollDeletedEvent'
@@ -19749,6 +19842,7 @@ components:
       - $ref: '#/components/schemas/NotificationMutesUpdatedEvent'
       - $ref: '#/components/schemas/NotificationNewMessageEvent'
       - $ref: '#/components/schemas/NotificationRemovedFromChannelEvent'
+      - $ref: '#/components/schemas/NotificationSoftUnreadClearedEvent'
       - $ref: '#/components/schemas/NotificationThreadMessageNewEvent'
       - $ref: '#/components/schemas/PendingMessageEvent'
       - $ref: '#/components/schemas/PollClosedEvent'
@@ -19842,6 +19936,7 @@ components:
           notification.mutes_updated: '#/components/schemas/NotificationMutesUpdatedEvent'
           notification.reminder_due: '#/components/schemas/ReminderNotificationEvent'
           notification.removed_from_channel: '#/components/schemas/NotificationRemovedFromChannelEvent'
+          notification.soft_unread_cleared: '#/components/schemas/NotificationSoftUnreadClearedEvent'
           notification.thread_message_new: '#/components/schemas/NotificationThreadMessageNewEvent'
           poll.closed: '#/components/schemas/PollClosedEvent'
           poll.deleted: '#/components/schemas/PollDeletedEvent'
@@ -19928,6 +20023,7 @@ components:
       - $ref: '#/components/schemas/NotificationMutesUpdatedEvent'
       - $ref: '#/components/schemas/NotificationNewMessageEvent'
       - $ref: '#/components/schemas/NotificationRemovedFromChannelEvent'
+      - $ref: '#/components/schemas/NotificationSoftUnreadClearedEvent'
       - $ref: '#/components/schemas/NotificationThreadMessageNewEvent'
       - $ref: '#/components/schemas/PendingMessageEvent'
       - $ref: '#/components/schemas/PollClosedEvent'
@@ -20067,7 +20163,7 @@ components:
       type: apiKey
 info:
   title: Stream API
-  version: v241.45.1
+  version: v241.45.2
   x-stream-breaking-change-lines:
     AI-1473 (2026-10-20):
       go:
@@ -21064,6 +21160,14 @@ info:
       go:
       - 'MessageResponse.DeletedBy: removed'
       - 'SearchResultMessage.DeletedBy: removed'
+    CHA-7791 (2026-12-08):
+      wire:
+      - POST /api/v2/chat/channels/{type}/{id}/event added '#/components/schemas/NotificationSoftUnreadClearedEvent'
+        to the 'event' response property 'oneOf' list for the response status '201'
+      - POST /channels/{type}/{id}/event added '#/components/schemas/NotificationSoftUnreadClearedEvent'
+        to the 'event' response property 'oneOf' list for the response status '201'
+      - added '#/components/schemas/NotificationSoftUnreadClearedEvent' to the 'WSEvent/'
+        response property 'oneOf' list
     FEEDS-1339 (2026-03-20):
       wire:
       - POST /api/v2/chat/channels/{type}/{id}/event added '#/components/schemas/CommentRestoredEvent'
@@ -21461,6 +21565,7 @@ info:
     - CHA-6139 (2026-10-15)
     - CHA-6186 (2026-10-19)
     - CHA-6554 (2026-11-06)
+    - CHA-7791 (2026-12-08)
     - FEEDS-1339 (2026-03-20)
     - FEEDS-1590 (2026-10-05)
     - FEEDS-1875 (2026-09-09)
