@@ -6535,6 +6535,17 @@ components:
           additionalProperties: {}
           type: object
           x-stream-index: 001.001.001.001.001.007
+        hidden_ranges:
+          description: The channel's merged hidden created_at ranges after the rewind,
+            every earlier rewind's included, sorted by `from`, at most 100. `to` is
+            always hidden, `from` only when `from_inclusive` is true. Ranges only
+            grow and events can arrive out of order, so union them with the ranges
+            already held
+          items:
+            $ref: '#/components/schemas/HiddenRangeResponse'
+          title: Hidden ranges
+          type: array
+          x-stream-index: "004"
         received_at:
           format: date-time
           type: number
@@ -15818,7 +15829,12 @@ components:
           description: Duration of the request in milliseconds
           title: Duration
           type: string
-          x-stream-index: "003.001"
+          x-stream-index: "004.001"
+        old_messages_channel_type_rules:
+          items:
+            $ref: '#/components/schemas/ChannelTypeRuleResponse'
+          type: array
+          x-stream-index: "003"
         policies:
           items:
             $ref: '#/components/schemas/RetentionPolicy'
@@ -16233,6 +16249,36 @@ components:
           format: int32
           type: integer
           x-stream-index: "004"
+      type: object
+    HiddenRangeResponse:
+      description: 'A created_at range of messages hidden by the rewinds of an agent
+        channel. The bounds have microsecond precision and the first message sent
+        after a rewind can be 1µs after `to`: compare them with message created_at
+        at microsecond precision or finer, never through a millisecond date'
+      properties:
+        from:
+          description: 'Lower bound: the created_at of the message a rewind rewound
+            to. Hidden only when `from_inclusive` is true'
+          format: date-time
+          title: From
+          type: number
+          x-stream-index: "001"
+        from_inclusive:
+          description: Whether a message created exactly at `from` is hidden too
+          title: From inclusive
+          type: boolean
+          x-stream-index: "003"
+        to:
+          description: 'Upper bound, always hidden: a message created after it is
+            visible'
+          format: date-time
+          title: To
+          type: number
+          x-stream-index: "002"
+      required:
+      - from
+      - to
+      - from_inclusive
       type: object
     HideChannelRequest:
       nullable: true
@@ -30392,6 +30438,16 @@ components:
       required:
       - mode
       type: object
+    RefreshGuestRequest:
+      nullable: true
+      properties:
+        token:
+          description: Previous guest access token (may also be supplied in the Authorization
+            header)
+          title: Token
+          type: string
+          x-stream-index: "001"
+      type: object
     RejectAppealRequestPayload:
       description: Configuration for rejecting an appeal
       properties:
@@ -30791,6 +30847,101 @@ components:
       - nobody
       title: RestrictReplies
       type: string
+    RetentionChannelsDeletedEvent:
+      description: Emitted once per retention cleanup batch with the channels it hard-deleted.
+      nullable: true
+      properties:
+        channel_type:
+          description: The channel type the run was limited to, set only for per-channel-type
+            runs
+          title: Channel type
+          type: string
+          x-stream-index: "003"
+        channels:
+          description: The channels the batch deleted
+          items:
+            $ref: '#/components/schemas/RetentionDeletedChannel'
+          title: Channels
+          type: array
+          x-stream-index: "004"
+        created_at:
+          description: Date/time of creation
+          format: date-time
+          title: Created at
+          type: number
+          x-stream-index: "001.003"
+        custom:
+          additionalProperties: {}
+          type: object
+          x-stream-index: "001.007"
+        policy:
+          description: The retention policy run that deleted the channels, e.g. inactive-channels
+            or inactive-channels@type:messaging
+          title: Policy
+          type: string
+          x-stream-index: "002"
+        received_at:
+          format: date-time
+          type: number
+          x-stream-index: "001.004"
+        type:
+          default: retention.channels.deleted
+          description: 'The type of event: "retention.channels.deleted" in this case'
+          title: Event Type
+          type: string
+          x-stream-index: "001.002"
+      required:
+      - type
+      - created_at
+      - custom
+      - policy
+      - channels
+      title: RetentionChannelsDeletedEvent
+      type: object
+      x-stream-event-client-type: true
+      x-stream-event-doc-group: other
+      x-stream-is-event: true
+      x-stream-ws-base-event-name: VideoEvent
+    RetentionDeletedChannel:
+      description: A channel hard-deleted by the retention cleanup
+      properties:
+        cid:
+          description: The CID of the deleted channel
+          title: Channel CID
+          type: string
+          x-stream-index: "001"
+        id:
+          description: The ID of the deleted channel
+          title: Channel ID
+          type: string
+          x-stream-index: "003"
+        member_count:
+          description: The number of members the channel had
+          format: int32
+          title: Member count
+          type: integer
+          x-stream-index: "004"
+        member_ids:
+          description: IDs of the channel's members, at most 100; member_count gives
+            the full count
+          items:
+            type: string
+          title: Member IDs
+          type: array
+          x-stream-index: "005"
+        type:
+          description: The type of the deleted channel
+          title: Channel type
+          type: string
+          x-stream-index: "002"
+      required:
+      - cid
+      - type
+      - id
+      - member_count
+      - member_ids
+      title: Retention deleted channel
+      type: object
     RetentionPolicy:
       properties:
         app_pk:
@@ -30819,6 +30970,7 @@ components:
       - old-messages
       - inactive-channels
       - inactive-channels-by-type
+      - old-messages-by-type
       title: RetentionPolicyType
       type: string
     RetentionRunResponse:
@@ -40468,6 +40620,7 @@ components:
           reminder.created: '#/components/schemas/ReminderCreatedEvent'
           reminder.deleted: '#/components/schemas/ReminderDeletedEvent'
           reminder.updated: '#/components/schemas/ReminderUpdatedEvent'
+          retention.channels.deleted: '#/components/schemas/RetentionChannelsDeletedEvent'
           review_queue_item.new: '#/components/schemas/ReviewQueueItemNewEvent'
           review_queue_item.updated: '#/components/schemas/ReviewQueueItemUpdatedEvent'
           scheduled_message.failed: '#/components/schemas/ScheduledMessageFailedEvent'
@@ -40564,6 +40717,7 @@ components:
       - $ref: '#/components/schemas/ReminderDeletedEvent'
       - $ref: '#/components/schemas/ReminderNotificationEvent'
       - $ref: '#/components/schemas/ReminderUpdatedEvent'
+      - $ref: '#/components/schemas/RetentionChannelsDeletedEvent'
       - $ref: '#/components/schemas/ReviewQueueItemNewEvent'
       - $ref: '#/components/schemas/ReviewQueueItemUpdatedEvent'
       - $ref: '#/components/schemas/ScheduledMessageFailedEvent'
@@ -40840,7 +40994,7 @@ components:
       type: apiKey
 info:
   title: Stream API
-  version: v241.43.0
+  version: v241.45.0
   x-stream-breaking-change-lines:
     AI-1473 (2026-10-20):
       go:
@@ -46699,7 +46853,7 @@ paths:
   /api/v2/chat/retention_policy:
     get:
       description: |
-        Returns all retention policies configured for the app. The per-channel-type rules of the 'inactive-channels-by-type' policy are returned in 'channel_type_rules' rather than in 'policies'. Server-side only.
+        Returns all retention policies configured for the app. The per-channel-type rules of the 'inactive-channels-by-type' policy are returned in 'channel_type_rules', and those of the 'old-messages-by-type' policy in 'old_messages_channel_type_rules', rather than in 'policies'. Server-side only.
       operationId: GetRetentionPolicy
       responses:
         "200":
@@ -46725,7 +46879,7 @@ paths:
       - product:chat
     post:
       description: |
-        Creates or updates a retention policy for the app. The 'inactive-channels-by-type' policy sets the 'max_age_hours' rule of the channel type given by 'channel_type', which overrides 'inactive-channels' for that type; its response carries the saved rule in 'channel_type_rule'. Server-side only.
+        Creates or updates a retention policy for the app. The 'inactive-channels-by-type' policy sets the 'max_age_hours' rule of the channel type given by 'channel_type', which overrides 'inactive-channels' for that type; the 'old-messages-by-type' policy does the same for 'old-messages'. Their response carries the saved rule in 'channel_type_rule'. Server-side only.
       operationId: SetRetentionPolicy
       requestBody:
         content:
@@ -46758,7 +46912,7 @@ paths:
   /api/v2/chat/retention_policy/delete:
     post:
       description: |
-        Removes a retention policy for the app. For the 'inactive-channels-by-type' policy, 'channel_type' selects the rule to remove. Server-side only.
+        Removes a retention policy for the app. For the 'inactive-channels-by-type' and 'old-messages-by-type' policies, 'channel_type' selects the rule to remove. Server-side only.
       operationId: DeleteRetentionPolicy
       requestBody:
         content:
@@ -46791,7 +46945,7 @@ paths:
   /api/v2/chat/retention_policy/runs:
     post:
       description: |
-        Returns filtered and sorted retention cleanup run history for the app. Supports filter_conditions on 'policy' (possible values: 'old-messages', 'inactive-channels', 'inactive-channels@type:<channel type>', 'inactive-channels@blanket:<channel type>') and 'date' fields. Once the app has a per-channel-type rule, inactive-channels runs are recorded per channel type, under 'inactive-channels@type:<channel type>' for a type with its own rule and 'inactive-channels@blanket:<channel type>' for a type covered by the app-wide rule, and 'policy': 'inactive-channels' no longer matches new runs; filter with '$in' over the pass names of your channel types. Server-side only.
+        Returns filtered and sorted retention cleanup run history for the app. Supports filter_conditions on 'policy' (possible values: 'old-messages', 'inactive-channels', 'inactive-channels@type:<channel type>', 'inactive-channels@blanket:<channel type>', 'old-messages@type:<channel type>', 'old-messages@blanket:<channel type>') and 'date' fields. Once the app has a per-channel-type rule, inactive-channels runs are recorded per channel type, under 'inactive-channels@type:<channel type>' for a type with its own rule and 'inactive-channels@blanket:<channel type>' for a type covered by the app-wide rule, and 'policy': 'inactive-channels' no longer matches new runs; filter with '$in' over the pass names of your channel types. Old-messages runs of an app with a per-channel-type message rule are recorded the same way, under 'old-messages@type:<channel type>' and 'old-messages@blanket:<channel type>'. Server-side only.
       operationId: GetRetentionPolicyRuns
       requestBody:
         content:
@@ -48192,6 +48346,40 @@ paths:
                 $ref: '#/components/schemas/APIError'
           description: Too many requests
       summary: Create Guest
+      tags:
+      - product:common
+      x-stream-requires-token: false
+  /api/v2/guest/refresh:
+    post:
+      description: |
+        Renews a guest access token (accepted up to 7 days past expiry when sent in the JSON `token` body field) for the same guest user id
+      operationId: RefreshGuest
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RefreshGuestRequest'
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CreateGuestResponse'
+          description: Successful response
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Bad request
+        "429":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Too many requests
+      summary: Refresh Guest Token
       tags:
       - product:common
       x-stream-requires-token: false
