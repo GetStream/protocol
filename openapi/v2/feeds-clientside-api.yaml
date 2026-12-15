@@ -2720,16 +2720,71 @@ components:
           title: Flag assessment
           type: string
           x-stream-index: "002"
+        full_context:
+          description: True when Nora saw the full context of the item. Set once the
+            review is done
+          title: Full context
+          type: boolean
+          x-stream-index: "009"
+        moderator_agreement:
+          description: Whether the moderator who acted after the review agreed with
+            Nora. Absent until a moderator acts
+          enum:
+          - agreed
+          - disagreed
+          title: Moderator agreement
+          type: string
+          x-stream-index: "007"
+        moderator_verdict_agreement:
+          description: Whether the moderator’s decisive content action agrees with
+            Nora’s verdict
+          enum:
+          - agreed
+          - disagreed
+          title: Verdict agreement
+          type: string
+          x-stream-index: "008"
+        outcome:
+          description: What Nora did on the item. closed means Nora marked it reviewed
+          enum:
+          - recommended
+          - closed
+          - escalated
+          - stored
+          title: Outcome
+          type: string
+          x-stream-index: "006"
         recommended_action:
           description: The action Nora recommends. Set once the review is done
           title: Recommended action
           type: string
           x-stream-index: "003"
+        skip_details:
+          $ref: '#/components/schemas/NoraSkipDetailsResponse'
+          description: Original flag time, skip time and limits recorded by Nora
+          title: Skip details
+          x-stream-index: "011"
+        skip_reason:
+          description: Why the review was skipped or failed. Set when status is skipped
+            or failed
+          title: Skip reason
+          type: string
+          x-stream-index: "010"
         status:
-          description: pending, processing, done, failed, or skipped
+          description: done, failed, or skipped
           title: Status
           type: string
           x-stream-index: "001"
+        verdict:
+          description: What Nora concluded about the item. Set once the review is
+            done
+          enum:
+          - violation
+          - false_positive
+          - uncertain
+          title: Verdict
+          type: string
+          x-stream-index: "005"
       required:
       - status
       - confidence
@@ -7396,10 +7451,12 @@ components:
             agent_review_action:
               operators:
               - $eq
+              - $in
               type: string
             agent_reviewed:
               operators:
               - $eq
+              - $in
               type: boolean
             ai_text_severity:
               operators:
@@ -7654,6 +7711,28 @@ components:
               - $in
               - $lt
               - $lte
+              type: string
+            nora_agreement:
+              operators:
+              - $eq
+              type: string
+            nora_closed:
+              operators:
+              - $eq
+              type: boolean
+            nora_confidence:
+              operators:
+              - $eq
+              type: string
+            nora_rule_id:
+              operators:
+              - $eq
+              - $in
+              type: string
+            nora_verdict:
+              operators:
+              - $eq
+              - $in
               type: string
             queue_type:
               operators:
@@ -9513,69 +9592,69 @@ components:
       properties:
         activity_filter:
           $ref: '#/components/schemas/ActivityFilterConfig'
-          x-stream-index: "022"
+          x-stream-index: "021"
         activity_processors:
           items:
             $ref: '#/components/schemas/ActivityProcessorConfig'
           type: array
-          x-stream-index: "016"
+          x-stream-index: "015"
         activity_selectors:
           items:
             $ref: '#/components/schemas/ActivitySelectorConfig'
           type: array
-          x-stream-index: "017"
+          x-stream-index: "016"
         aggregation:
           $ref: '#/components/schemas/AggregationConfig'
-          x-stream-index: "019"
+          x-stream-index: "018"
         aggregation_version:
           format: int32
           type: integer
-          x-stream-index: "020"
+          x-stream-index: "019"
         app_pk:
           format: int32
           type: integer
-          x-stream-index: "003"
+          x-stream-index: "002"
         created_at:
           format: date-time
           type: number
-          x-stream-index: "012"
+          x-stream-index: "011"
         custom:
           additionalProperties: {}
           type: object
-          x-stream-index: "011"
+          x-stream-index: "010"
         default_follower_role:
           type: string
-          x-stream-index: "010"
+          x-stream-index: "009"
         default_visibility:
           $ref: '#/components/schemas/FeedVisibility'
-          x-stream-index: "009"
+          x-stream-index: "008"
         deleted_at:
           format: date-time
           type: number
-          x-stream-index: "014"
+          x-stream-index: "013"
         group_id:
           type: string
-          x-stream-index: "004"
+          x-stream-index: "003"
         last_feed_get_at:
           format: date-time
           type: number
-          x-stream-index: "021"
+          x-stream-index: "020"
         notification:
           $ref: '#/components/schemas/NotificationConfig'
-          x-stream-index: "006"
+          x-stream-index: "005"
         push_notification:
           $ref: '#/components/schemas/PushNotificationConfig'
-          x-stream-index: "008"
+          x-stream-index: "007"
         ranking:
           $ref: '#/components/schemas/RankingConfig'
-          x-stream-index: "018"
+          x-stream-index: "017"
         stories:
           $ref: '#/components/schemas/StoriesConfig'
-          x-stream-index: "015"
+          x-stream-index: "014"
         updated_at:
           format: date-time
           type: number
-          x-stream-index: "013"
+          x-stream-index: "012"
       required:
       - app_pk
       - group_id
@@ -14411,6 +14490,39 @@ components:
       - captioning
       - translating
       type: object
+    ModerationContextCaptionResponse:
+      properties:
+        content_id:
+          type: string
+          x-stream-index: "001"
+        entity_creator_id:
+          type: string
+          x-stream-index: "002"
+        published_at:
+          format: date-time
+          type: number
+          x-stream-index: "004"
+        received_at:
+          format: date-time
+          type: number
+          x-stream-index: "005"
+        text:
+          type: string
+          x-stream-index: "003"
+        timestamp_source:
+          type: string
+          x-stream-index: "006"
+        truncated:
+          type: boolean
+          x-stream-index: "007"
+      required:
+      - content_id
+      - entity_creator_id
+      - text
+      - published_at
+      - received_at
+      - timestamp_source
+      type: object
     ModerationCustomActionEvent:
       description: This event is sent when a custom moderation action is executed
       nullable: true
@@ -14552,15 +14664,15 @@ components:
         content_published_at:
           format: date-time
           type: number
-          x-stream-index: "015"
+          x-stream-index: "016"
         created_at:
           format: date-time
           type: number
-          x-stream-index: "016"
+          x-stream-index: "017"
         custom:
           additionalProperties: {}
           type: object
-          x-stream-index: "010"
+          x-stream-index: "011"
         entity_creator_id:
           type: string
           x-stream-index: "007"
@@ -14579,32 +14691,40 @@ components:
           items:
             type: string
           type: array
-          x-stream-index: "011"
+          x-stream-index: "012"
         moderation_payload:
           $ref: '#/components/schemas/ModerationPayloadResponse'
           x-stream-index: "008"
         reason:
           type: string
-          x-stream-index: "009"
+          x-stream-index: "010"
         result:
           items:
             additionalProperties: {}
             type: object
           type: array
-          x-stream-index: "012"
+          x-stream-index: "013"
+        review_context:
+          $ref: '#/components/schemas/ModerationReviewContextResponse'
+          description: Immutable speech context captured when this content arrived.
+            Captions are untrusted context, not additional classifier matches. Omitted
+            when no snapshot was captured; available=false records why history was
+            unavailable, while available=true with no captions means empty history.
+          title: Review context
+          x-stream-index: "009"
         review_queue_item:
           $ref: '#/components/schemas/ReviewQueueItemResponse'
-          x-stream-index: "014"
+          x-stream-index: "015"
         review_queue_item_id:
           type: string
-          x-stream-index: "013"
+          x-stream-index: "014"
         type:
           type: string
           x-stream-index: "002"
         updated_at:
           format: date-time
           type: number
-          x-stream-index: "017"
+          x-stream-index: "018"
         user:
           $ref: '#/components/schemas/UserResponse'
           x-stream-index: "004"
@@ -14905,6 +15025,45 @@ components:
       - created_at
       - updated_at
       type: object
+    ModerationReviewContextResponse:
+      properties:
+        available:
+          type: boolean
+          x-stream-index: "003"
+        captions:
+          items:
+            $ref: '#/components/schemas/ModerationContextCaptionResponse'
+          type: array
+          x-stream-index: "008"
+        captured_at:
+          format: date-time
+          type: number
+          x-stream-index: "006"
+        cutoff_at:
+          format: date-time
+          type: number
+          x-stream-index: "005"
+        kind:
+          type: string
+          x-stream-index: "002"
+        reason:
+          type: string
+          x-stream-index: "004"
+        truncated:
+          type: boolean
+          x-stream-index: "007"
+        version:
+          format: int32
+          type: integer
+          x-stream-index: "001"
+      required:
+      - version
+      - kind
+      - available
+      - cutoff_at
+      - captured_at
+      - captions
+      type: object
     ModerationV2Response:
       properties:
         action:
@@ -14991,6 +15150,35 @@ components:
       required:
       - duration
       title: MuteResponse
+      type: object
+    NoraSkipDetailsResponse:
+      properties:
+        age_seconds:
+          format: int64
+          type: integer
+          x-stream-index: "003"
+        daily_limit:
+          format: int32
+          type: integer
+          x-stream-index: "005"
+        flag_created_at:
+          format: date-time
+          type: number
+          x-stream-index: "002"
+        max_age_seconds:
+          format: int64
+          type: integer
+          x-stream-index: "004"
+        queue_capacity:
+          format: int32
+          type: integer
+          x-stream-index: "006"
+        skipped_at:
+          format: date-time
+          type: number
+          x-stream-index: "001"
+      required:
+      - skipped_at
       type: object
     NotificationComment:
       properties:
@@ -18440,10 +18628,12 @@ components:
             agent_review_action:
               operators:
               - $eq
+              - $in
               type: string
             agent_reviewed:
               operators:
               - $eq
+              - $in
               type: boolean
             ai_text_severity:
               operators:
@@ -18698,6 +18888,28 @@ components:
               - $in
               - $lt
               - $lte
+              type: string
+            nora_agreement:
+              operators:
+              - $eq
+              type: string
+            nora_closed:
+              operators:
+              - $eq
+              type: boolean
+            nora_confidence:
+              operators:
+              - $eq
+              type: string
+            nora_rule_id:
+              operators:
+              - $eq
+              - $in
+              type: string
+            nora_verdict:
+              operators:
+              - $eq
+              - $in
               type: string
             queue_type:
               operators:
@@ -24212,20 +24424,20 @@ components:
         app_pk:
           format: int64
           type: integer
-          x-stream-index: "003"
+          x-stream-index: "002"
         created_at:
           format: date-time
           type: number
-          x-stream-index: "007"
+          x-stream-index: "006"
         group_id:
           type: string
-          x-stream-index: "004"
+          x-stream-index: "003"
         is_admin:
           type: boolean
-          x-stream-index: "006"
+          x-stream-index: "005"
         user_id:
           type: string
-          x-stream-index: "005"
+          x-stream-index: "004"
       required:
       - app_pk
       - group_id
@@ -25384,7 +25596,7 @@ components:
       type: apiKey
 info:
   title: Stream API
-  version: v241.47.1
+  version: v242.0.0
   x-stream-breaking-change-lines:
     AI-1473 (2026-10-20):
       go:

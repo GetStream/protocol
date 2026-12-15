@@ -375,17 +375,30 @@ components:
         outcomes and proposes or applies an action.
       properties:
         agent_config_id:
-          description: The app's Accelerate agent config with role agent_moderator.
-          title: Agent config ID
+          description: Deprecated identifier kept for compatibility; it does not configure
+            or enable Nora.
+          title: Legacy agent config ID
           type: string
           x-stream-index: "005"
         auto_act_min_confidence:
-          description: Minimum verdict confidence (0-1) for auto_act to apply an action.
-            Defaults to 0.9.
+          deprecated: true
+          description: 'Deprecated: Update App rejects auto_act_min_confidence with
+            HTTP 400. Use min_confidence only on a review_queue task with when_sure
+            set to close.'
           format: double
           title: Auto act min confidence
           type: number
+          x-stream-deprecated: true
+          x-stream-deprecated-message: Update App rejects auto_act_min_confidence
+            with HTTP 400. Use min_confidence only on a review_queue task with when_sure
+            set to close.
           x-stream-index: "008"
+        config:
+          $ref: '#/components/schemas/NoraGuidancePayload'
+          description: App-owned instructions and Markdown skills. Required when a
+            Nora task is enabled. Stream manages the model settings.
+          title: Nora configuration
+          x-stream-index: "015"
         context_days:
           description: Days of the user's moderation history given to the agent. Defaults
             to 7, at most 30.
@@ -401,31 +414,55 @@ components:
           title: Context messages
           type: integer
           x-stream-index: "007"
+        daily_limit:
+          description: The most reviews per app per UTC day, all tasks together, at
+            most 10000000. Review queue items and call rule fires are reviewed first;
+            label results get an hourly share of what is left. Defaults to 100000.
+          format: int32
+          title: Daily limit
+          type: integer
+          x-stream-index: "014"
         enabled:
-          description: Turns the agent reviewer on. It only runs when agent_config_id
-            is set too.
+          description: Read-only. Derived from organization access, configuration
+            and enabled tasks. Set individual tasks to pause or resume them.
           title: Enabled
           type: boolean
           x-stream-index: "001"
+        insights_available:
+          description: 'Read only, on effective_agent_review: whether insights are
+            available to the app, so the insights task can be turned on.'
+          title: Insights available
+          type: boolean
+          x-stream-index: "016"
         max_concurrency:
-          description: Maximum reviews in flight for the app. Defaults to 10, at most
-            100.
+          description: Read-only Stream limit on concurrent reviews. Defaults to 10,
+            at most 100.
           format: int32
           title: Max concurrency
           type: integer
           x-stream-index: "009"
         mode:
-          description: approve_first records the verdict for a moderator to approve;
-            auto_act applies it when its confidence reaches auto_act_min_confidence;
-            export_only changes nothing on the review queue and only exports each
-            verdict for evaluation. Defaults to approve_first.
+          deprecated: true
+          description: 'Deprecated: Update App rejects mode with HTTP 400. Configure
+            individual tasks instead.'
           enum:
           - approve_first
           - auto_act
           - export_only
           title: Mode
           type: string
+          x-stream-deprecated: true
+          x-stream-deprecated-message: Update App rejects mode with HTTP 400. Configure
+            individual tasks instead.
           x-stream-index: "002"
+        policies:
+          description: Policy keys whose review queue items, call rule fires and label
+            results are reviewed, at most 50. Empty means every policy.
+          items:
+            type: string
+          title: Policies
+          type: array
+          x-stream-index: "013"
         review_images:
           description: Sends the images of the content under review to the agent,
             so it can judge them alongside the text. The agent config must run on
@@ -434,29 +471,88 @@ components:
           type: boolean
           x-stream-index: "010"
         rule_ids:
-          description: 'Moderation rule IDs: only items flagged by one of these rules
-            are reviewed, and items flagged only by other sources are left to moderators.
-            Empty reviews every flagged item. Only used with scope flagged; at most
-            100.'
+          description: Moderation rule IDs of the app, of any rule type, whose flagged
+            review queue items and call rule fires are reviewed, at most 100. Empty
+            means every rule. Label results are not filtered by rule.
           items:
             type: string
           title: Rule IDs
           type: array
           x-stream-index: "011"
         sample_rate:
-          description: Fraction (0-1) of checks reviewed with scope all_checks. Defaults
-            to 1.
+          deprecated: true
+          description: 'Deprecated: Update App rejects sample_rate with HTTP 400.
+            Omit it. Stream manages sampling.'
           format: double
           title: Sample rate
           type: number
+          x-stream-deprecated: true
+          x-stream-deprecated-message: Update App rejects sample_rate with HTTP 400.
+            Omit it. Stream manages sampling.
           x-stream-index: "004"
         scope:
-          description: 'Which checks are reviewed: flagged ones only, or all_checks
-            sampled by sample_rate. Defaults to flagged.'
+          deprecated: true
+          description: 'Deprecated: Update App rejects scope with HTTP 400. Use tasks,
+            policies and rule_ids instead.'
           enum:
           - flagged
           - all_checks
           title: Scope
+          type: string
+          x-stream-deprecated: true
+          x-stream-deprecated-message: Update App rejects scope with HTTP 400. Use
+            tasks, policies and rule_ids instead.
+          x-stream-index: "003"
+        tasks:
+          description: What the agent reviewer does, at most one task per type. With
+            no enabled review_queue task, review queue review is off.
+          items:
+            $ref: '#/components/schemas/AgentReviewTaskPayload'
+          title: Tasks
+          type: array
+          x-stream-index: "012"
+      type: object
+    AgentReviewTaskPayload:
+      description: A task of the moderation agent reviewer. The review_queue task
+        uses the reviewer's policies and rule_ids.
+      properties:
+        enabled:
+          description: Turns the task on. Defaults to false for find_missed_violations
+            and true for other task entries.
+          title: Enabled
+          type: boolean
+          x-stream-index: "002"
+        min_confidence:
+          description: 'Only with when_sure close: the minimum verdict confidence
+            (0-1) to close an item. Defaults to 0.9.'
+          format: double
+          title: Min confidence
+          type: number
+          x-stream-index: "004"
+        type:
+          description: review_queue reviews flagged review queue items and call rule
+            fires. find_missed_violations samples allowed Chat messages and flags
+            possible missed violations for moderators. labels reviews stored label
+            results the classifier flagged with an action other than keep, and label
+            snapshot samples. insights finds patterns across Nora's reviews and suggests
+            fixes, where insights are available to the app.
+          enum:
+          - review_queue
+          - find_missed_violations
+          - labels
+          - insights
+          title: Type
+          type: string
+          x-stream-index: "001"
+        when_sure:
+          description: review_queue only. leave records each verdict as a recommendation
+            for moderators. close marks an item reviewed at min_confidence or above
+            only when the verdict clears a first-layer flag as a false positive (keep)
+            or confirms a first-layer removal, and records or escalates the rest.
+          enum:
+          - leave
+          - close
+          title: When sure
           type: string
           x-stream-index: "003"
       type: object
@@ -471,8 +567,8 @@ components:
           x-stream-index: "063"
         agent_review:
           $ref: '#/components/schemas/AgentReviewSettingsPayload'
-          description: The app's own moderation agent reviewer settings, as Update
-            App writes them. Fields left unset inherit the organization value.
+          description: The app's moderation agent reviewer settings exactly as Update
+            App stored them. It has tasks only when they were saved with tasks.
           title: Agent review
           x-stream-index: "070"
         allow_multi_user_devices:
@@ -537,10 +633,11 @@ components:
           x-stream-index: "014"
         effective_agent_review:
           $ref: '#/components/schemas/AgentReviewSettingsPayload'
-          description: 'The agent reviewer settings the app runs with: the organization
-            settings overlaid with the app''s own, with defaults applied. enabled
-            is true only when an agent_config_id is set too. Omitted when neither
-            the app nor its organization uses the agent reviewer.'
+          description: 'The agent reviewer settings the app runs with, with defaults
+            applied: tasks lists every task type, a type the app does not use as an
+            off task. enabled reflects the organization setting, the app model configuration
+            and whether a review task is enabled. Omitted when the app does not use
+            the agent reviewer and agent moderation is off for its organization.'
           title: Effective agent review
           x-stream-index: "071"
         enable_hook_payload_compression:
@@ -5052,31 +5149,31 @@ components:
         app:
           format: int32
           type: integer
-          x-stream-index: "004"
+          x-stream-index: "003"
         created_at:
           format: date-time
           type: number
-          x-stream-index: "006"
+          x-stream-index: "005"
         id:
           format: int32
           type: integer
-          x-stream-index: "003"
+          x-stream-index: "002"
         name:
           type: string
-          x-stream-index: "005"
+          x-stream-index: "004"
         notification_settings:
           $ref: '#/components/schemas/NotificationSettings'
-          x-stream-index: "009"
+          x-stream-index: "008"
         recording_external_storage:
           type: string
-          x-stream-index: "010"
+          x-stream-index: "009"
         settings:
           $ref: '#/components/schemas/CallSettings'
-          x-stream-index: "008"
+          x-stream-index: "007"
         updated_at:
           format: date-time
           type: number
-          x-stream-index: "007"
+          x-stream-index: "006"
       required:
       - id
       - app
@@ -11074,32 +11171,32 @@ components:
         created_at:
           format: date-time
           type: number
-          x-stream-index: "011"
+          x-stream-index: "010"
         history:
           items:
             $ref: '#/components/schemas/ImportTaskHistory'
           type: array
-          x-stream-index: "010"
+          x-stream-index: "009"
         id:
           type: string
-          x-stream-index: "003"
+          x-stream-index: "002"
         mode:
           type: string
-          x-stream-index: "006"
+          x-stream-index: "005"
         path:
           type: string
-          x-stream-index: "005"
+          x-stream-index: "004"
         size:
           format: int64
           type: integer
-          x-stream-index: "007"
+          x-stream-index: "006"
         state:
           type: string
-          x-stream-index: "008"
+          x-stream-index: "007"
         updated_at:
           format: date-time
           type: number
-          x-stream-index: "012"
+          x-stream-index: "011"
       required:
       - id
       - path
@@ -11115,13 +11212,13 @@ components:
         created_at:
           format: date-time
           type: number
-          x-stream-index: "005"
+          x-stream-index: "004"
         next_state:
           type: string
-          x-stream-index: "007"
+          x-stream-index: "006"
         prev_state:
           type: string
-          x-stream-index: "006"
+          x-stream-index: "005"
       required:
       - created_at
       - prev_state
@@ -13420,6 +13517,26 @@ components:
       required:
       - mode
       type: object
+    NoraGuidancePayload:
+      properties:
+        instructions:
+          type: string
+          x-stream-index: "001"
+        skills:
+          items:
+            $ref: '#/components/schemas/NoraSkillPayload'
+          type: array
+          x-stream-index: "002"
+      type: object
+    NoraSkillPayload:
+      properties:
+        content:
+          type: string
+          x-stream-index: "002"
+        name:
+          type: string
+          x-stream-index: "001"
+      type: object
     NotificationSettings:
       properties:
         call_live_started:
@@ -14900,97 +15017,97 @@ components:
       properties:
         apn_auth_key:
           type: string
-          x-stream-index: "012"
+          x-stream-index: "011"
         apn_auth_type:
           type: string
-          x-stream-index: "017"
+          x-stream-index: "016"
         apn_development:
           type: boolean
-          x-stream-index: "018"
+          x-stream-index: "017"
         apn_host:
           type: string
-          x-stream-index: "019"
+          x-stream-index: "018"
         apn_key_id:
           type: string
-          x-stream-index: "013"
+          x-stream-index: "012"
         apn_notification_template:
           type: string
-          x-stream-index: "020"
+          x-stream-index: "019"
         apn_p12_cert:
           type: string
-          x-stream-index: "014"
+          x-stream-index: "013"
         apn_team_id:
           type: string
-          x-stream-index: "015"
+          x-stream-index: "014"
         apn_topic:
           type: string
-          x-stream-index: "016"
+          x-stream-index: "015"
         created_at:
           format: date-time
           type: number
-          x-stream-index: "008"
+          x-stream-index: "007"
         description:
           maxLength: 128
           type: string
-          x-stream-index: "007"
+          x-stream-index: "006"
         disabled_at:
           format: date-time
           type: number
-          x-stream-index: "010"
+          x-stream-index: "009"
         disabled_reason:
           maxLength: 255
           type: string
-          x-stream-index: "011"
+          x-stream-index: "010"
         firebase_apn_template:
           type: string
-          x-stream-index: "025"
+          x-stream-index: "024"
         firebase_credentials:
           type: string
-          x-stream-index: "022"
+          x-stream-index: "021"
         firebase_data_template:
           type: string
-          x-stream-index: "023"
+          x-stream-index: "022"
         firebase_host:
           type: string
-          x-stream-index: "026"
+          x-stream-index: "025"
         firebase_notification_template:
           type: string
-          x-stream-index: "024"
+          x-stream-index: "023"
         firebase_server_key:
           type: string
-          x-stream-index: "021"
+          x-stream-index: "020"
         huawei_app_id:
           type: string
-          x-stream-index: "027"
+          x-stream-index: "026"
         huawei_app_secret:
           type: string
-          x-stream-index: "028"
+          x-stream-index: "027"
         huawei_host:
           type: string
-          x-stream-index: "032"
+          x-stream-index: "031"
         name:
           maxLength: 36
           minLength: 1
           type: string
-          x-stream-index: "005"
+          x-stream-index: "004"
         push_templates:
           items:
             $ref: '#/components/schemas/PushTemplate'
           type: array
-          x-stream-index: "031"
+          x-stream-index: "030"
         type:
           type: string
-          x-stream-index: "006"
+          x-stream-index: "005"
         updated_at:
           format: date-time
           type: number
-          x-stream-index: "009"
+          x-stream-index: "008"
         xiaomi_app_secret:
           type: string
-          x-stream-index: "030"
+          x-stream-index: "029"
         xiaomi_package_name:
           type: string
-          x-stream-index: "029"
+          x-stream-index: "028"
       required:
       - name
       - type
@@ -15243,10 +15360,10 @@ components:
         created_at:
           format: date-time
           type: number
-          x-stream-index: "007"
+          x-stream-index: "006"
         enable_push:
           type: boolean
-          x-stream-index: "003"
+          x-stream-index: "002"
         event_type:
           enum:
           - message.new
@@ -15260,14 +15377,14 @@ components:
           - feeds.follow.created
           - feeds.notification_feed.updated
           type: string
-          x-stream-index: "005"
+          x-stream-index: "004"
         template:
           type: string
-          x-stream-index: "006"
+          x-stream-index: "005"
         updated_at:
           format: date-time
           type: number
-          x-stream-index: "008"
+          x-stream-index: "007"
       required:
       - enable_push
       - event_type
@@ -22052,20 +22169,20 @@ components:
         app_pk:
           format: int64
           type: integer
-          x-stream-index: "003"
+          x-stream-index: "002"
         created_at:
           format: date-time
           type: number
-          x-stream-index: "007"
+          x-stream-index: "006"
         group_id:
           type: string
-          x-stream-index: "004"
+          x-stream-index: "003"
         is_admin:
           type: boolean
-          x-stream-index: "006"
+          x-stream-index: "005"
         user_id:
           type: string
-          x-stream-index: "005"
+          x-stream-index: "004"
       required:
       - app_pk
       - group_id
@@ -23125,7 +23242,7 @@ components:
       type: apiKey
 info:
   title: Stream API
-  version: v241.47.1
+  version: v242.0.0
   x-stream-breaking-change-lines:
     AI-1473 (2026-10-20):
       go:

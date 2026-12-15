@@ -685,6 +685,15 @@ components:
           title: Nora action
           type: string
           x-stream-index: "004"
+        nora_verdict:
+          description: What Nora concluded about the item in the corrected review
+          enum:
+          - violation
+          - false_positive
+          - uncertain
+          title: Nora verdict
+          type: string
+          x-stream-index: "014"
         reason:
           description: Why the moderator disagreed
           title: Reason
@@ -767,6 +776,35 @@ components:
       - recommended_action
       - reason
       type: object
+    AgentReviewAgreementResponse:
+      properties:
+        agreed:
+          format: int32
+          type: integer
+          x-stream-index: "003"
+        disagreed:
+          format: int32
+          type: integer
+          x-stream-index: "004"
+        handled:
+          format: int32
+          type: integer
+          x-stream-index: "002"
+        reversed:
+          format: int32
+          type: integer
+          x-stream-index: "005"
+        reviewed:
+          format: int32
+          type: integer
+          x-stream-index: "001"
+      required:
+      - reviewed
+      - handled
+      - agreed
+      - disagreed
+      - reversed
+      type: object
     AgentReviewJudgmentResponse:
       properties:
         evidence:
@@ -812,7 +850,7 @@ components:
           type: boolean
           x-stream-index: "006"
         created_at:
-          description: When this review was recorded
+          description: When this review was queued
           format: date-time
           title: Created at
           type: number
@@ -827,6 +865,12 @@ components:
           title: Flag assessment
           type: string
           x-stream-index: "003"
+        full_context:
+          description: True when Nora saw the full context of the item. Set once the
+            review is done
+          title: Full context
+          type: boolean
+          x-stream-index: "018"
         judgments:
           description: Per-label judgments, with the evidence the agent quoted
           items:
@@ -839,11 +883,39 @@ components:
           title: Model route
           type: string
           x-stream-index: "007"
+        moderator_agreement:
+          description: Whether the moderator who acted after the review agreed with
+            Nora. Absent until a moderator acts
+          enum:
+          - agreed
+          - disagreed
+          title: Moderator agreement
+          type: string
+          x-stream-index: "017"
+        moderator_verdict_agreement:
+          description: Whether the moderator’s decisive content action agrees with
+            Nora’s verdict
+          enum:
+          - agreed
+          - disagreed
+          title: Verdict agreement
+          type: string
+          x-stream-index: "019"
+        outcome:
+          description: What Nora did on the item. closed means Nora marked it reviewed
+          enum:
+          - recommended
+          - closed
+          - escalated
+          - stored
+          title: Outcome
+          type: string
+          x-stream-index: "016"
         reason:
           description: Why Nora chose the recommended action
           title: Reason
           type: string
-          x-stream-index: "013"
+          x-stream-index: "014"
         recommended_action:
           description: Action the agent recommends for the item
           enum:
@@ -860,6 +932,11 @@ components:
           title: Recommended action
           type: string
           x-stream-index: "004"
+        skip_details:
+          $ref: '#/components/schemas/NoraSkipDetailsResponse'
+          description: Original flag time, skip time and limits recorded by Nora
+          title: Skip details
+          x-stream-index: "013"
         skip_reason:
           description: Why the review was skipped or failed. Set when status is skipped
             or failed
@@ -869,8 +946,6 @@ components:
         status:
           description: Lifecycle status of the review
           enum:
-          - pending
-          - processing
           - done
           - failed
           - skipped
@@ -888,6 +963,16 @@ components:
           title: Usage
           type: object
           x-stream-index: "009"
+        verdict:
+          description: What Nora concluded about the item. Set once the review is
+            done
+          enum:
+          - violation
+          - false_positive
+          - uncertain
+          title: Verdict
+          type: string
+          x-stream-index: "015"
       required:
       - context_incomplete
       - created_at
@@ -898,17 +983,30 @@ components:
         outcomes and proposes or applies an action.
       properties:
         agent_config_id:
-          description: The app's Accelerate agent config with role agent_moderator.
-          title: Agent config ID
+          description: Deprecated identifier kept for compatibility; it does not configure
+            or enable Nora.
+          title: Legacy agent config ID
           type: string
           x-stream-index: "005"
         auto_act_min_confidence:
-          description: Minimum verdict confidence (0-1) for auto_act to apply an action.
-            Defaults to 0.9.
+          deprecated: true
+          description: 'Deprecated: Update App rejects auto_act_min_confidence with
+            HTTP 400. Use min_confidence only on a review_queue task with when_sure
+            set to close.'
           format: double
           title: Auto act min confidence
           type: number
+          x-stream-deprecated: true
+          x-stream-deprecated-message: Update App rejects auto_act_min_confidence
+            with HTTP 400. Use min_confidence only on a review_queue task with when_sure
+            set to close.
           x-stream-index: "008"
+        config:
+          $ref: '#/components/schemas/NoraGuidancePayload'
+          description: App-owned instructions and Markdown skills. Required when a
+            Nora task is enabled. Stream manages the model settings.
+          title: Nora configuration
+          x-stream-index: "015"
         context_days:
           description: Days of the user's moderation history given to the agent. Defaults
             to 7, at most 30.
@@ -924,31 +1022,55 @@ components:
           title: Context messages
           type: integer
           x-stream-index: "007"
+        daily_limit:
+          description: The most reviews per app per UTC day, all tasks together, at
+            most 10000000. Review queue items and call rule fires are reviewed first;
+            label results get an hourly share of what is left. Defaults to 100000.
+          format: int32
+          title: Daily limit
+          type: integer
+          x-stream-index: "014"
         enabled:
-          description: Turns the agent reviewer on. It only runs when agent_config_id
-            is set too.
+          description: Read-only. Derived from organization access, configuration
+            and enabled tasks. Set individual tasks to pause or resume them.
           title: Enabled
           type: boolean
           x-stream-index: "001"
+        insights_available:
+          description: 'Read only, on effective_agent_review: whether insights are
+            available to the app, so the insights task can be turned on.'
+          title: Insights available
+          type: boolean
+          x-stream-index: "016"
         max_concurrency:
-          description: Maximum reviews in flight for the app. Defaults to 10, at most
-            100.
+          description: Read-only Stream limit on concurrent reviews. Defaults to 10,
+            at most 100.
           format: int32
           title: Max concurrency
           type: integer
           x-stream-index: "009"
         mode:
-          description: approve_first records the verdict for a moderator to approve;
-            auto_act applies it when its confidence reaches auto_act_min_confidence;
-            export_only changes nothing on the review queue and only exports each
-            verdict for evaluation. Defaults to approve_first.
+          deprecated: true
+          description: 'Deprecated: Update App rejects mode with HTTP 400. Configure
+            individual tasks instead.'
           enum:
           - approve_first
           - auto_act
           - export_only
           title: Mode
           type: string
+          x-stream-deprecated: true
+          x-stream-deprecated-message: Update App rejects mode with HTTP 400. Configure
+            individual tasks instead.
           x-stream-index: "002"
+        policies:
+          description: Policy keys whose review queue items, call rule fires and label
+            results are reviewed, at most 50. Empty means every policy.
+          items:
+            type: string
+          title: Policies
+          type: array
+          x-stream-index: "013"
         review_images:
           description: Sends the images of the content under review to the agent,
             so it can judge them alongside the text. The agent config must run on
@@ -957,31 +1079,46 @@ components:
           type: boolean
           x-stream-index: "010"
         rule_ids:
-          description: 'Moderation rule IDs: only items flagged by one of these rules
-            are reviewed, and items flagged only by other sources are left to moderators.
-            Empty reviews every flagged item. Only used with scope flagged; at most
-            100.'
+          description: Moderation rule IDs of the app, of any rule type, whose flagged
+            review queue items and call rule fires are reviewed, at most 100. Empty
+            means every rule. Label results are not filtered by rule.
           items:
             type: string
           title: Rule IDs
           type: array
           x-stream-index: "011"
         sample_rate:
-          description: Fraction (0-1) of checks reviewed with scope all_checks. Defaults
-            to 1.
+          deprecated: true
+          description: 'Deprecated: Update App rejects sample_rate with HTTP 400.
+            Omit it. Stream manages sampling.'
           format: double
           title: Sample rate
           type: number
+          x-stream-deprecated: true
+          x-stream-deprecated-message: Update App rejects sample_rate with HTTP 400.
+            Omit it. Stream manages sampling.
           x-stream-index: "004"
         scope:
-          description: 'Which checks are reviewed: flagged ones only, or all_checks
-            sampled by sample_rate. Defaults to flagged.'
+          deprecated: true
+          description: 'Deprecated: Update App rejects scope with HTTP 400. Use tasks,
+            policies and rule_ids instead.'
           enum:
           - flagged
           - all_checks
           title: Scope
           type: string
+          x-stream-deprecated: true
+          x-stream-deprecated-message: Update App rejects scope with HTTP 400. Use
+            tasks, policies and rule_ids instead.
           x-stream-index: "003"
+        tasks:
+          description: What the agent reviewer does, at most one task per type. With
+            no enabled review_queue task, review queue review is off.
+          items:
+            $ref: '#/components/schemas/AgentReviewTaskPayload'
+          title: Tasks
+          type: array
+          x-stream-index: "012"
       type: object
     AgentReviewSummaryResponse:
       properties:
@@ -997,19 +1134,175 @@ components:
           title: Flag assessment
           type: string
           x-stream-index: "002"
+        full_context:
+          description: True when Nora saw the full context of the item. Set once the
+            review is done
+          title: Full context
+          type: boolean
+          x-stream-index: "009"
+        moderator_agreement:
+          description: Whether the moderator who acted after the review agreed with
+            Nora. Absent until a moderator acts
+          enum:
+          - agreed
+          - disagreed
+          title: Moderator agreement
+          type: string
+          x-stream-index: "007"
+        moderator_verdict_agreement:
+          description: Whether the moderator’s decisive content action agrees with
+            Nora’s verdict
+          enum:
+          - agreed
+          - disagreed
+          title: Verdict agreement
+          type: string
+          x-stream-index: "008"
+        outcome:
+          description: What Nora did on the item. closed means Nora marked it reviewed
+          enum:
+          - recommended
+          - closed
+          - escalated
+          - stored
+          title: Outcome
+          type: string
+          x-stream-index: "006"
         recommended_action:
           description: The action Nora recommends. Set once the review is done
           title: Recommended action
           type: string
           x-stream-index: "003"
+        skip_details:
+          $ref: '#/components/schemas/NoraSkipDetailsResponse'
+          description: Original flag time, skip time and limits recorded by Nora
+          title: Skip details
+          x-stream-index: "011"
+        skip_reason:
+          description: Why the review was skipped or failed. Set when status is skipped
+            or failed
+          title: Skip reason
+          type: string
+          x-stream-index: "010"
         status:
-          description: pending, processing, done, failed, or skipped
+          description: done, failed, or skipped
           title: Status
           type: string
           x-stream-index: "001"
+        verdict:
+          description: What Nora concluded about the item. Set once the review is
+            done
+          enum:
+          - violation
+          - false_positive
+          - uncertain
+          title: Verdict
+          type: string
+          x-stream-index: "005"
       required:
       - status
       - confidence
+      type: object
+    AgentReviewTaskPayload:
+      description: A task of the moderation agent reviewer. The review_queue task
+        uses the reviewer's policies and rule_ids.
+      properties:
+        enabled:
+          description: Turns the task on. Defaults to false for find_missed_violations
+            and true for other task entries.
+          title: Enabled
+          type: boolean
+          x-stream-index: "002"
+        min_confidence:
+          description: 'Only with when_sure close: the minimum verdict confidence
+            (0-1) to close an item. Defaults to 0.9.'
+          format: double
+          title: Min confidence
+          type: number
+          x-stream-index: "004"
+        type:
+          description: review_queue reviews flagged review queue items and call rule
+            fires. find_missed_violations samples allowed Chat messages and flags
+            possible missed violations for moderators. labels reviews stored label
+            results the classifier flagged with an action other than keep, and label
+            snapshot samples. insights finds patterns across Nora's reviews and suggests
+            fixes, where insights are available to the app.
+          enum:
+          - review_queue
+          - find_missed_violations
+          - labels
+          - insights
+          title: Type
+          type: string
+          x-stream-index: "001"
+        when_sure:
+          description: review_queue only. leave records each verdict as a recommendation
+            for moderators. close marks an item reviewed at min_confidence or above
+            only when the verdict clears a first-layer flag as a false positive (keep)
+            or confirms a first-layer removal, and records or escalates the rest.
+          enum:
+          - leave
+          - close
+          title: When sure
+          type: string
+          x-stream-index: "003"
+      type: object
+    AgentReviewTaskStatusResponse:
+      properties:
+        clean:
+          description: Clean snapshot keeps in this task
+          format: int32
+          title: Clean
+          type: integer
+          x-stream-index: "007"
+        false_positive:
+          description: Wrong first-layer flags in this task
+          format: int32
+          title: False positive
+          type: integer
+          x-stream-index: "003"
+        missed_harm:
+          description: Harmful snapshot keeps in this task
+          format: int32
+          title: Missed
+          type: integer
+          x-stream-index: "006"
+        reviewed:
+          description: Reviews of this task that finished in the last 7 days
+          format: int32
+          title: Reviewed
+          type: integer
+          x-stream-index: "002"
+        type:
+          description: The agent_review task
+          enum:
+          - review_queue
+          - find_missed_violations
+          - labels
+          - insights
+          title: Type
+          type: string
+          x-stream-index: "001"
+        uncertain:
+          description: Reviews needing moderator judgment in this task
+          format: int32
+          title: Not sure
+          type: integer
+          x-stream-index: "005"
+        violation:
+          description: Confirmed first-layer flags in this task
+          format: int32
+          title: Confirmed
+          type: integer
+          x-stream-index: "004"
+      required:
+      - type
+      - reviewed
+      - false_positive
+      - violation
+      - uncertain
+      - missed_harm
+      - clean
       type: object
     AnalyzeImageField:
       properties:
@@ -1337,8 +1630,8 @@ components:
           x-stream-index: "063"
         agent_review:
           $ref: '#/components/schemas/AgentReviewSettingsPayload'
-          description: The app's own moderation agent reviewer settings, as Update
-            App writes them. Fields left unset inherit the organization value.
+          description: The app's moderation agent reviewer settings exactly as Update
+            App stored them. It has tasks only when they were saved with tasks.
           title: Agent review
           x-stream-index: "070"
         allow_multi_user_devices:
@@ -1409,10 +1702,11 @@ components:
           x-stream-index: "014"
         effective_agent_review:
           $ref: '#/components/schemas/AgentReviewSettingsPayload'
-          description: 'The agent reviewer settings the app runs with: the organization
-            settings overlaid with the app''s own, with defaults applied. enabled
-            is true only when an agent_config_id is set too. Omitted when neither
-            the app nor its organization uses the agent reviewer.'
+          description: 'The agent reviewer settings the app runs with, with defaults
+            applied: tasks lists every task type, a type the app does not use as an
+            off task. enabled reflects the organization setting, the app model configuration
+            and whether a review task is enabled. Omitted when the app does not use
+            the agent reviewer and agent moderation is off for its organization.'
           title: Effective agent review
           x-stream-index: "071"
         enable_hook_payload_compression:
@@ -1995,6 +2289,40 @@ components:
       required:
       - appeal_id
       - duration
+      type: object
+    Assessment:
+      properties:
+        claim:
+          type: string
+          x-stream-index: "003"
+        counterevidence_ids:
+          items:
+            type: string
+          type: array
+          x-stream-index: "005"
+        evidence_ids:
+          items:
+            type: string
+          type: array
+          x-stream-index: "004"
+        next_step:
+          type: string
+          x-stream-index: "007"
+        outcome:
+          type: string
+          x-stream-index: "002"
+        uncertainty:
+          type: string
+          x-stream-index: "006"
+        urgency_basis:
+          type: string
+          x-stream-index: "001"
+      required:
+      - outcome
+      - claim
+      - evidence_ids
+      - uncertainty
+      - next_step
       type: object
     AsyncBulkImageModerationEvent:
       nullable: true
@@ -3621,6 +3949,52 @@ components:
       - deleted
       - duration
       type: object
+    BulkDismissNoraInsightsRequest:
+      description: Dismiss up to 100 open Nora insight cards
+      nullable: true
+      properties:
+        ids:
+          description: Insight card ids, at most 100
+          items:
+            type: string
+          maxItems: 100
+          minItems: 1
+          title: IDs
+          type: array
+          x-stream-index: "001"
+        never_again:
+          description: Never reopen these cards
+          title: Never again
+          type: boolean
+          x-stream-index: "003"
+        reason:
+          description: Why the cards were dismissed, up to 500 characters. Nora reads
+            it before writing a similar card
+          title: Reason
+          type: string
+          x-stream-index: "002"
+      required:
+      - ids
+      title: BulkDismissNoraInsightsRequest
+      type: object
+    BulkDismissNoraInsightsResponse:
+      description: How many open Nora insight cards were dismissed
+      nullable: true
+      properties:
+        dismissed:
+          description: Open cards dismissed by this request
+          format: int32
+          title: Dismissed
+          type: integer
+          x-stream-index: "001"
+        duration:
+          type: string
+          x-stream-index: "002.001"
+      required:
+      - dismissed
+      - duration
+      title: BulkDismissNoraInsightsResponse
+      type: object
     BulkImageModerationRequest:
       nullable: true
       properties:
@@ -3825,31 +4199,31 @@ components:
         app:
           format: int32
           type: integer
-          x-stream-index: "004"
+          x-stream-index: "003"
         created_at:
           format: date-time
           type: number
-          x-stream-index: "006"
+          x-stream-index: "005"
         id:
           format: int32
           type: integer
-          x-stream-index: "003"
+          x-stream-index: "002"
         name:
           type: string
-          x-stream-index: "005"
+          x-stream-index: "004"
         notification_settings:
           $ref: '#/components/schemas/NotificationSettings'
-          x-stream-index: "009"
+          x-stream-index: "008"
         recording_external_storage:
           type: string
-          x-stream-index: "010"
+          x-stream-index: "009"
         settings:
           $ref: '#/components/schemas/CallSettings'
-          x-stream-index: "008"
+          x-stream-index: "007"
         updated_at:
           format: date-time
           type: number
-          x-stream-index: "007"
+          x-stream-index: "006"
       required:
       - id
       - app
@@ -8307,7 +8681,7 @@ components:
       properties:
         duration:
           type: string
-          x-stream-index: "008.001"
+          x-stream-index: "009.001"
         intent_scores:
           description: Score (0-100) of each policy intent topic against this request's
             text, in policy order (test mode only; omitted when the policy has no
@@ -8316,40 +8690,40 @@ components:
             $ref: '#/components/schemas/IntentScoreResponse'
           title: Intent Scores
           type: array
-          x-stream-index: "007"
+          x-stream-index: "008"
         item:
           $ref: '#/components/schemas/ReviewQueueItemResponse'
           description: Review queue item (present if action != keep)
           title: Item
-          x-stream-index: "004"
+          x-stream-index: "005"
         llm_model:
           description: ID of the LLM model that produced the verdict (e.g. gpt-4o-mini).
             Omitted when no LLM ran synchronously (e.g. Bodyguard-only checks or async
             moderation)
           title: LLM Model
           type: string
-          x-stream-index: "009"
+          x-stream-index: "010"
         llm_reasoning_effort:
           description: reasoning_effort sent with the LLM request that produced the
             verdict. Omitted when the request did not send one
           title: LLM Reasoning Effort
           type: string
-          x-stream-index: "010"
+          x-stream-index: "011"
         recommended_action:
           description: Suggested action based on moderation results
           title: Recommended Action
           type: string
-          x-stream-index: "003"
+          x-stream-index: "004"
         status:
           description: Status of the moderation check (completed or pending)
           title: Status
           type: string
-          x-stream-index: "001"
+          x-stream-index: "002"
         task_id:
           description: ID of the running moderation task
           title: Task ID
           type: string
-          x-stream-index: "002"
+          x-stream-index: "003"
         triggered_rule:
           $ref: '#/components/schemas/TriggeredRuleResponse'
           deprecated: true
@@ -8360,7 +8734,7 @@ components:
           x-stream-deprecated: true
           x-stream-deprecated-message: use triggered_rules instead, which lists every
             triggered rule (content, user, and call)
-          x-stream-index: "005"
+          x-stream-index: "006"
         triggered_rules:
           description: All moderation rules triggered by this check (content, user,
             and call rules), with their resolved actions
@@ -8368,7 +8742,7 @@ components:
             $ref: '#/components/schemas/TriggeredRuleResponse'
           title: Triggered Rules
           type: array
-          x-stream-index: "006"
+          x-stream-index: "007"
       required:
       - status
       - recommended_action
@@ -9005,10 +9379,12 @@ components:
             agent_review_action:
               operators:
               - $eq
+              - $in
               type: string
             agent_reviewed:
               operators:
               - $eq
+              - $in
               type: boolean
             ai_text_severity:
               operators:
@@ -9263,6 +9639,28 @@ components:
               - $in
               - $lt
               - $lte
+              type: string
+            nora_agreement:
+              operators:
+              - $eq
+              type: string
+            nora_closed:
+              operators:
+              - $eq
+              type: boolean
+            nora_confidence:
+              operators:
+              - $eq
+              type: string
+            nora_rule_id:
+              operators:
+              - $eq
+              - $in
+              type: string
+            nora_verdict:
+              operators:
+              - $eq
+              - $in
               type: string
             queue_type:
               operators:
@@ -12226,6 +12624,23 @@ components:
       - user_id
       title: DeviceResponse
       type: object
+    DismissNoraInsightRequest:
+      description: Dismiss one Nora insight card
+      nullable: true
+      properties:
+        never_again:
+          description: Never reopen this card
+          title: Never again
+          type: boolean
+          x-stream-index: "003"
+        reason:
+          description: Why the card was dismissed, up to 500 characters. Nora reads
+            it before writing a similar card
+          title: Reason
+          type: string
+          x-stream-index: "002"
+      title: DismissNoraInsightRequest
+      type: object
     DraftPayloadResponse:
       description: Contains the draft message content
       properties:
@@ -14809,6 +15224,12 @@ components:
           title: Applied
           type: integer
           x-stream-index: "003"
+        clean:
+          description: Label reviews in the last 7 days that Nora would have let through
+          format: int32
+          title: Let through
+          type: integer
+          x-stream-index: "011"
         duration:
           type: string
           x-stream-index: "005.001"
@@ -14818,22 +15239,89 @@ components:
           title: Escalated
           type: integer
           x-stream-index: "004"
+        failed:
+          description: Reviews that failed permanently in the last 7 UTC days
+          format: int32
+          title: Failed
+          type: integer
+          x-stream-index: "015"
+        false_positive:
+          description: Queue and call-fire reviews in the last 7 days that Nora called
+            a false positive
+          format: int32
+          title: False positive
+          type: integer
+          x-stream-index: "007"
         last_error:
           description: Why the latest review failed. Absent unless that review failed
           title: Last error
           type: string
           x-stream-index: "001"
+        missed_harm:
+          description: Label reviews in the last 7 days that Nora called missed harm
+          format: int32
+          title: Missed
+          type: integer
+          x-stream-index: "010"
+        possible_false_negatives:
+          description: Distinct queue items Nora flagged from unflagged messages in
+            the last 7 UTC days
+          format: int32
+          title: Possible false negatives
+          type: integer
+          x-stream-index: "013"
+        review_agreement:
+          $ref: '#/components/schemas/AgentReviewAgreementResponse'
+          description: Queue coverage, agreement with decisive moderator actions,
+            and enforcement reversals
+          title: Review agreement
+          x-stream-index: "012"
         reviewed:
           description: Reviews that finished in the last 7 days
           format: int32
           title: Reviewed
           type: integer
           x-stream-index: "002"
+        skipped:
+          description: Reviews skipped without a verdict in the last 7 UTC days
+          format: int32
+          title: Skipped
+          type: integer
+          x-stream-index: "014"
+        tasks:
+          description: Reviewed per agent_review task, one entry per task type. Absent
+            while the agent reviewer is off
+          items:
+            $ref: '#/components/schemas/AgentReviewTaskStatusResponse'
+          title: Tasks
+          type: array
+          x-stream-index: "006"
+        uncertain:
+          description: Queue and call-fire reviews in the last 7 days that Nora was
+            not sure about
+          format: int32
+          title: Not sure
+          type: integer
+          x-stream-index: "009"
+        violation:
+          description: Queue and call-fire reviews in the last 7 days that Nora confirmed
+          format: int32
+          title: Confirmed
+          type: integer
+          x-stream-index: "008"
       required:
       - reviewed
       - applied
       - escalated
       - duration
+      - false_positive
+      - violation
+      - uncertain
+      - missed_harm
+      - clean
+      - possible_false_negatives
+      - skipped
+      - failed
       type: object
     GetAppealResponse:
       nullable: true
@@ -16619,32 +17107,32 @@ components:
         created_at:
           format: date-time
           type: number
-          x-stream-index: "011"
+          x-stream-index: "010"
         history:
           items:
             $ref: '#/components/schemas/ImportTaskHistory'
           type: array
-          x-stream-index: "010"
+          x-stream-index: "009"
         id:
           type: string
-          x-stream-index: "003"
+          x-stream-index: "002"
         mode:
           type: string
-          x-stream-index: "006"
+          x-stream-index: "005"
         path:
           type: string
-          x-stream-index: "005"
+          x-stream-index: "004"
         size:
           format: int64
           type: integer
-          x-stream-index: "007"
+          x-stream-index: "006"
         state:
           type: string
-          x-stream-index: "008"
+          x-stream-index: "007"
         updated_at:
           format: date-time
           type: number
-          x-stream-index: "012"
+          x-stream-index: "011"
       required:
       - id
       - path
@@ -16660,13 +17148,13 @@ components:
         created_at:
           format: date-time
           type: number
-          x-stream-index: "005"
+          x-stream-index: "004"
         next_state:
           type: string
-          x-stream-index: "007"
+          x-stream-index: "006"
         prev_state:
           type: string
-          x-stream-index: "006"
+          x-stream-index: "005"
       required:
       - created_at
       - prev_state
@@ -17342,8 +17830,78 @@ components:
       required:
       - name
       type: object
+    LabelResultAgentReviewResponse:
+      properties:
+        evidence:
+          description: Exact quotes from the moderated content that support the verdict.
+            Set once the review is done
+          items:
+            type: string
+          title: Evidence
+          type: array
+          x-stream-index: "005"
+        kind:
+          description: labelled when the classifier flagged the content, snapshot
+            when the result is a clean snapshot row the classifier let through
+          enum:
+          - labelled
+          - snapshot
+          title: Kind
+          type: string
+          x-stream-index: "002"
+        reason:
+          description: Why the agent reviewer reached the verdict. It can quote or
+            paraphrase the moderated content. Set once the review is done
+          title: Reason
+          type: string
+          x-stream-index: "004"
+        reviewed_at:
+          description: When the agent reviewer reached the verdict. Set once the review
+            is done
+          format: date-time
+          title: Reviewed At
+          type: number
+          x-stream-index: "007"
+        skip_reason:
+          description: Why the result was not reviewed. Set when status is skipped
+          title: Skip reason
+          type: string
+          x-stream-index: "006"
+        status:
+          description: Only completed reviews appear. A done review has a verdict.
+            Skipped and failed reviews have none.
+          enum:
+          - done
+          - skipped
+          - failed
+          title: Status
+          type: string
+          x-stream-index: "001"
+        verdict:
+          description: Whether the content should have been flagged. violation and
+            false_positive judge a labelled result, missed_harm and clean a snapshot
+            result, uncertain either. Set once the review is done
+          enum:
+          - violation
+          - false_positive
+          - missed_harm
+          - clean
+          - uncertain
+          title: Verdict
+          type: string
+          x-stream-index: "003"
+      required:
+      - status
+      - kind
+      type: object
     LabelResultResponse:
       properties:
+        agent_review:
+          $ref: '#/components/schemas/LabelResultAgentReviewResponse'
+          description: The agent reviewer's second opinion on this result, when it
+            has reviewed it.
+          title: Agent Review
+          x-stream-index: "017"
         category:
           description: Category
           title: Category
@@ -21277,69 +21835,102 @@ components:
       properties:
         ai_image_config:
           $ref: '#/components/schemas/AIImageConfig'
-          x-stream-index: "013"
+          x-stream-index: "012"
         ai_image_lite_config:
           $ref: '#/components/schemas/BodyguardImageAnalysisConfig'
-          x-stream-index: "012"
+          x-stream-index: "011"
         ai_text_config:
           $ref: '#/components/schemas/AITextConfig'
-          x-stream-index: "011"
+          x-stream-index: "010"
         ai_video_config:
           $ref: '#/components/schemas/AIVideoConfig'
-          x-stream-index: "014"
+          x-stream-index: "013"
         async:
           type: boolean
-          x-stream-index: "006"
+          x-stream-index: "005"
         automod_platform_circumvention_config:
           $ref: '#/components/schemas/AutomodPlatformCircumventionConfig'
-          x-stream-index: "008"
+          x-stream-index: "007"
         automod_semantic_filters_config:
           $ref: '#/components/schemas/AutomodSemanticFiltersConfig'
-          x-stream-index: "009"
+          x-stream-index: "008"
         automod_toxicity_config:
           $ref: '#/components/schemas/AutomodToxicityConfig'
-          x-stream-index: "007"
+          x-stream-index: "006"
         block_list_config:
           $ref: '#/components/schemas/BlockListConfig'
-          x-stream-index: "010"
+          x-stream-index: "009"
         created_at:
           format: date-time
           type: string
-          x-stream-index: "020"
+          x-stream-index: "019"
         flood_config:
           $ref: '#/components/schemas/FloodConfig'
-          x-stream-index: "018"
+          x-stream-index: "017"
         google_vision_config:
           $ref: '#/components/schemas/GoogleVisionConfig'
-          x-stream-index: "016"
+          x-stream-index: "015"
         key:
           type: string
-          x-stream-index: "004"
+          x-stream-index: "003"
         llm_config:
           $ref: '#/components/schemas/LLMConfig'
-          x-stream-index: "019"
+          x-stream-index: "018"
         published_version:
           format: int32
           type: integer
-          x-stream-index: "026"
+          x-stream-index: "025"
         supported_video_call_harm_types:
           items:
             type: string
           type: array
-          x-stream-index: "023"
+          x-stream-index: "022"
         team:
           type: string
-          x-stream-index: "005"
+          x-stream-index: "004"
         updated_at:
           format: date-time
           type: string
-          x-stream-index: "021"
+          x-stream-index: "020"
         velocity_filter_config:
           $ref: '#/components/schemas/VelocityFilterConfig'
-          x-stream-index: "017"
+          x-stream-index: "016"
         video_call_rule_config:
           $ref: '#/components/schemas/VideoCallRuleConfig'
-          x-stream-index: "022"
+          x-stream-index: "021"
+      type: object
+    ModerationContextCaptionResponse:
+      properties:
+        content_id:
+          type: string
+          x-stream-index: "001"
+        entity_creator_id:
+          type: string
+          x-stream-index: "002"
+        published_at:
+          format: date-time
+          type: number
+          x-stream-index: "004"
+        received_at:
+          format: date-time
+          type: number
+          x-stream-index: "005"
+        text:
+          type: string
+          x-stream-index: "003"
+        timestamp_source:
+          type: string
+          x-stream-index: "006"
+        truncated:
+          type: boolean
+          x-stream-index: "007"
+      required:
+      - content_id
+      - entity_creator_id
+      - text
+      - published_at
+      - received_at
+      - timestamp_source
       type: object
     ModerationCustomActionEvent:
       description: This event is sent when a custom moderation action is executed
@@ -21748,15 +22339,15 @@ components:
         content_published_at:
           format: date-time
           type: number
-          x-stream-index: "015"
+          x-stream-index: "016"
         created_at:
           format: date-time
           type: number
-          x-stream-index: "016"
+          x-stream-index: "017"
         custom:
           additionalProperties: {}
           type: object
-          x-stream-index: "010"
+          x-stream-index: "011"
         entity_creator_id:
           type: string
           x-stream-index: "007"
@@ -21775,32 +22366,40 @@ components:
           items:
             type: string
           type: array
-          x-stream-index: "011"
+          x-stream-index: "012"
         moderation_payload:
           $ref: '#/components/schemas/ModerationPayloadResponse'
           x-stream-index: "008"
         reason:
           type: string
-          x-stream-index: "009"
+          x-stream-index: "010"
         result:
           items:
             additionalProperties: {}
             type: object
           type: array
-          x-stream-index: "012"
+          x-stream-index: "013"
+        review_context:
+          $ref: '#/components/schemas/ModerationReviewContextResponse'
+          description: Immutable speech context captured when this content arrived.
+            Captions are untrusted context, not additional classifier matches. Omitted
+            when no snapshot was captured; available=false records why history was
+            unavailable, while available=true with no captions means empty history.
+          title: Review context
+          x-stream-index: "009"
         review_queue_item:
           $ref: '#/components/schemas/ReviewQueueItemResponse'
-          x-stream-index: "014"
+          x-stream-index: "015"
         review_queue_item_id:
           type: string
-          x-stream-index: "013"
+          x-stream-index: "014"
         type:
           type: string
           x-stream-index: "002"
         updated_at:
           format: date-time
           type: number
-          x-stream-index: "017"
+          x-stream-index: "018"
         user:
           $ref: '#/components/schemas/UserResponse'
           x-stream-index: "004"
@@ -22248,6 +22847,45 @@ components:
       - spam
       - action
       title: Moderation response
+      type: object
+    ModerationReviewContextResponse:
+      properties:
+        available:
+          type: boolean
+          x-stream-index: "003"
+        captions:
+          items:
+            $ref: '#/components/schemas/ModerationContextCaptionResponse'
+          type: array
+          x-stream-index: "008"
+        captured_at:
+          format: date-time
+          type: number
+          x-stream-index: "006"
+        cutoff_at:
+          format: date-time
+          type: number
+          x-stream-index: "005"
+        kind:
+          type: string
+          x-stream-index: "002"
+        reason:
+          type: string
+          x-stream-index: "004"
+        truncated:
+          type: boolean
+          x-stream-index: "007"
+        version:
+          format: int32
+          type: integer
+          x-stream-index: "001"
+      required:
+      - version
+      - kind
+      - available
+      - cutoff_at
+      - captured_at
+      - captions
       type: object
     ModerationRuleInfo:
       properties:
@@ -22723,6 +23361,569 @@ components:
           x-stream-index: "001"
       required:
       - mode
+      type: object
+    NoraEvidence:
+      description: What a Nora insight card is based on and the change it proposes
+      properties:
+        affected_record_ids:
+          description: Exact source record IDs when the finding can enumerate them
+          items:
+            type: string
+          title: Affected records
+          type: array
+          x-stream-index: "019"
+        assessment:
+          $ref: '#/components/schemas/Assessment'
+          description: Verified observation, cited record IDs, remaining uncertainty
+            and next step
+          title: Assessment
+          x-stream-index: "003"
+        assessment_at:
+          format: date-time
+          type: number
+          x-stream-index: "023"
+        assessment_count:
+          format: int32
+          type: integer
+          x-stream-index: "025"
+        assessment_hash:
+          type: string
+          x-stream-index: "022"
+        assessment_references:
+          description: Source references cited by the assessment
+          items:
+            $ref: '#/components/schemas/NoraEvidenceItem'
+          title: Cited records
+          type: array
+          x-stream-index: "001"
+        count:
+          description: 'The card''s strength: how many items it is based on'
+          format: int32
+          title: Count
+          type: integer
+          x-stream-index: "006"
+        distinct_days:
+          description: Days the items fall on
+          format: int32
+          title: Distinct days
+          type: integer
+          x-stream-index: "011"
+        guidance_hash:
+          type: string
+          x-stream-index: "002"
+        items:
+          description: Up to 10 examples
+          items:
+            $ref: '#/components/schemas/NoraEvidenceItem'
+          title: Items
+          type: array
+          x-stream-index: "018"
+        link:
+          $ref: '#/components/schemas/NoraLink'
+          description: Where the card sends the moderator
+          title: Link
+          x-stream-index: "015"
+        matched_terms:
+          description: The blocklist terms that matched most often
+          items:
+            type: string
+          title: Matched terms
+          type: array
+          x-stream-index: "013"
+        metrics:
+          description: Up to 2 figures the card shows
+          items:
+            $ref: '#/components/schemas/NoraMetric'
+          title: Metrics
+          type: array
+          x-stream-index: "014"
+        moderator_confirmed:
+          description: Items with a moderator action matching the prior Nora recommendation
+          format: int32
+          title: Moderator confirmed
+          type: integer
+          x-stream-index: "008"
+        moderator_disagreed:
+          description: Items with a moderator action differing from the prior Nora
+            recommendation
+          format: int32
+          title: Moderator disagreed
+          type: integer
+          x-stream-index: "009"
+        nora_only:
+          description: No moderator decides these items
+          title: Nora only
+          type: boolean
+          x-stream-index: "010"
+        policy_key:
+          type: string
+          x-stream-index: "005"
+        prompt_version:
+          description: The write-up prompt the card was written with
+          title: Prompt version
+          type: string
+          x-stream-index: "021"
+        proposal:
+          $ref: '#/components/schemas/NoraProposal'
+          description: The concrete change Nora proposes
+          title: Proposal
+          x-stream-index: "020"
+        related_subjects:
+          items:
+            type: string
+          type: array
+          x-stream-index: "007"
+        review_link:
+          $ref: '#/components/schemas/NoraLink'
+          description: The evidence records to inspect when investigation is the next
+            step
+          title: Review link
+          x-stream-index: "017"
+        subject_link:
+          $ref: '#/components/schemas/NoraLink'
+          description: The affected policy, rule, blocklist or user, independently
+            of the evidence destination
+          title: Subject link
+          x-stream-index: "016"
+        team:
+          description: Evidence team scope
+          title: Team
+          type: string
+          x-stream-index: "004"
+        window_days:
+          description: Days the detector read
+          format: int32
+          title: Window days
+          type: integer
+          x-stream-index: "012"
+      required:
+      - count
+      - moderator_confirmed
+      - moderator_disagreed
+      - metrics
+      - items
+      title: NoraEvidence
+      type: object
+    NoraEvidenceItem:
+      properties:
+        account_created_at:
+          format: date-time
+          type: number
+          x-stream-index: "006"
+        author_id:
+          type: string
+          x-stream-index: "003"
+        channel_id:
+          type: string
+          x-stream-index: "004"
+        created_at:
+          format: date-time
+          type: number
+          x-stream-index: "014"
+        entity_type:
+          type: string
+          x-stream-index: "005"
+        label_result_id:
+          type: string
+          x-stream-index: "010"
+        native_message_id:
+          type: string
+          x-stream-index: "001"
+        reason:
+          type: string
+          x-stream-index: "013"
+        record_id:
+          type: string
+          x-stream-index: "002"
+        review_queue_item_id:
+          type: string
+          x-stream-index: "009"
+        role:
+          type: string
+          x-stream-index: "008"
+        text:
+          type: string
+          x-stream-index: "011"
+        time_basis:
+          type: string
+          x-stream-index: "007"
+        verdict:
+          type: string
+          x-stream-index: "012"
+      required:
+      - created_at
+      type: object
+    NoraGuidancePayload:
+      properties:
+        instructions:
+          type: string
+          x-stream-index: "001"
+        skills:
+          items:
+            $ref: '#/components/schemas/NoraSkillPayload'
+          type: array
+          x-stream-index: "002"
+      type: object
+    NoraInsightCardResponse:
+      description: One Nora insight card
+      nullable: true
+      properties:
+        duration:
+          type: string
+          x-stream-index: "002.001"
+        insight:
+          $ref: '#/components/schemas/NoraInsightResponse'
+          description: The card
+          title: Insight
+          x-stream-index: "001"
+      required:
+      - insight
+      - duration
+      title: NoraInsightCardResponse
+      type: object
+    NoraInsightEvent:
+      description: This event is sent when Nora opens an insight card or opens a closed
+        one again
+      nullable: true
+      properties:
+        change:
+          description: created or reopened
+          title: Change
+          type: string
+          x-stream-index: "010"
+        created_at:
+          format: date-time
+          type: number
+          x-stream-index: "001.003"
+        custom:
+          additionalProperties: {}
+          type: object
+          x-stream-index: "001.007"
+        insight_id:
+          description: The card id
+          title: Insight ID
+          type: string
+          x-stream-index: "002"
+        kind:
+          description: suggestion, category_spike or user_finding
+          title: Kind
+          type: string
+          x-stream-index: "003"
+        priority:
+          description: low, medium, high or critical
+          title: Priority
+          type: string
+          x-stream-index: "004"
+        received_at:
+          format: date-time
+          type: number
+          x-stream-index: "001.004"
+        recommendation:
+          description: What Nora recommends
+          title: Recommendation
+          type: string
+          x-stream-index: "007"
+        subject_id:
+          description: Who or what the card is about
+          title: Subject ID
+          type: string
+          x-stream-index: "009"
+        subject_type:
+          description: user, rule, blocklist, label or policy
+          title: Subject type
+          type: string
+          x-stream-index: "008"
+        summary:
+          description: What the card says
+          title: Summary
+          type: string
+          x-stream-index: "006"
+        title:
+          description: One line
+          title: Title
+          type: string
+          x-stream-index: "005"
+        type:
+          default: moderation.nora_insight
+          type: string
+          x-stream-index: "001.002"
+      required:
+      - type
+      - created_at
+      - custom
+      - insight_id
+      - kind
+      - priority
+      - title
+      - summary
+      - recommendation
+      - subject_type
+      - subject_id
+      - change
+      title: NoraInsightEvent
+      type: object
+      x-stream-event-client-type: true
+      x-stream-event-doc-group: other
+      x-stream-is-event: true
+      x-stream-ws-base-event-name: VideoEvent
+    NoraInsightResponse:
+      description: One Nora insight card
+      properties:
+        category:
+          description: What is wrong, in the policy's own terms
+          title: Category
+          type: string
+          x-stream-index: "006"
+        created_at:
+          description: When the card was first opened
+          format: date-time
+          title: Created at
+          type: number
+          x-stream-index: "016"
+        dismiss_reason:
+          description: Why the card was dismissed
+          title: Dismiss reason
+          type: string
+          x-stream-index: "013"
+        evidence:
+          $ref: '#/components/schemas/NoraEvidence'
+          description: Counts, up to 2 metrics, a link, up to 10 examples and the
+            proposed change
+          title: Evidence
+          x-stream-index: "011"
+        fingerprint:
+          description: Stable key of the card's subject
+          title: Fingerprint
+          type: string
+          x-stream-index: "003"
+        id:
+          description: Card id
+          title: ID
+          type: string
+          x-stream-index: "001"
+        kind:
+          description: Detector kind that wrote the card
+          title: Kind
+          type: string
+          x-stream-index: "002"
+        last_seen_at:
+          description: When a run last found the subject over the bar
+          format: date-time
+          title: Last seen at
+          type: number
+          x-stream-index: "018"
+        never_again:
+          description: The card is never reopened
+          title: Never again
+          type: boolean
+          x-stream-index: "014"
+        priority:
+          description: 'How soon a person should look: low, medium, high or critical.
+            Empty on a card written before priority existed'
+          enum:
+          - ""
+          - low
+          - medium
+          - high
+          - critical
+          title: Priority
+          type: string
+          x-stream-index: "010"
+        recommendation:
+          description: What Nora recommends
+          title: Recommendation
+          type: string
+          x-stream-index: "009"
+        review_queue_item_id:
+          description: The Users queue item a user finding opened
+          title: Review queue item ID
+          type: string
+          x-stream-index: "015"
+        status:
+          description: open, dismissed, applied or resolved
+          title: Status
+          type: string
+          x-stream-index: "012"
+        subject_id:
+          description: User id, rule id, blocklist name, label or policy key
+          title: Subject ID
+          type: string
+          x-stream-index: "005"
+        subject_type:
+          description: user, rule, blocklist, label or policy
+          title: Subject type
+          type: string
+          x-stream-index: "004"
+        summary:
+          description: Nora's explanation in plain words, one or two sentences
+          title: Summary
+          type: string
+          x-stream-index: "008"
+        title:
+          description: One line
+          title: Title
+          type: string
+          x-stream-index: "007"
+        updated_at:
+          description: When the card last changed
+          format: date-time
+          title: Updated at
+          type: number
+          x-stream-index: "017"
+      required:
+      - id
+      - kind
+      - fingerprint
+      - subject_type
+      - subject_id
+      - category
+      - title
+      - summary
+      - recommendation
+      - priority
+      - evidence
+      - status
+      - never_again
+      - created_at
+      - updated_at
+      - last_seen_at
+      title: NoraInsightResponse
+      type: object
+    NoraLink:
+      properties:
+        kind:
+          type: string
+          x-stream-index: "001"
+        params:
+          additionalProperties: {}
+          type: object
+          x-stream-index: "002"
+      required:
+      - kind
+      type: object
+    NoraMetric:
+      properties:
+        hint:
+          type: string
+          x-stream-index: "003"
+        label:
+          type: string
+          x-stream-index: "001"
+        value:
+          type: string
+          x-stream-index: "002"
+      required:
+      - label
+      - value
+      type: object
+    NoraProposal:
+      description: The one concrete change a Nora insight card asks a moderator to
+        make
+      properties:
+        action:
+          description: The label's new action, for change_label_action
+          title: Action
+          type: string
+          x-stream-index: "005"
+        change:
+          description: What to change
+          enum:
+          - add_instruction
+          - remove_blocklist_terms
+          - add_allowlist_terms
+          - edit_rule
+          - change_setting
+          - change_label_action
+          - add_policy_label
+          - add_blocklist_terms
+          - review_user
+          - review_items
+          title: Change
+          type: string
+          x-stream-index: "001"
+        from:
+          description: The setting's current value, for change_setting
+          title: From
+          type: string
+          x-stream-index: "007"
+        setting:
+          description: The rule or blocklist setting to change, for change_setting
+          title: Setting
+          type: string
+          x-stream-index: "006"
+        steps:
+          description: One short sentence a moderator can follow
+          title: Steps
+          type: string
+          x-stream-index: "009"
+        target:
+          description: 'The exact name the change applies to: a blocklist name, rule
+            name, label, policy key or user id'
+          title: Target
+          type: string
+          x-stream-index: "002"
+        terms:
+          description: The exact words to add or remove, for remove_blocklist_terms,
+            add_allowlist_terms and add_blocklist_terms
+          items:
+            type: string
+          title: Terms
+          type: array
+          x-stream-index: "003"
+        text:
+          description: The exact sentence to paste, for add_instruction, edit_rule
+            and add_policy_label
+          title: Text
+          type: string
+          x-stream-index: "004"
+        to:
+          description: The setting's new value, for change_setting
+          title: To
+          type: string
+          x-stream-index: "008"
+      required:
+      - change
+      - target
+      - steps
+      title: NoraProposal
+      type: object
+    NoraSkillPayload:
+      properties:
+        content:
+          type: string
+          x-stream-index: "002"
+        name:
+          type: string
+          x-stream-index: "001"
+      type: object
+    NoraSkipDetailsResponse:
+      properties:
+        age_seconds:
+          format: int64
+          type: integer
+          x-stream-index: "003"
+        daily_limit:
+          format: int32
+          type: integer
+          x-stream-index: "005"
+        flag_created_at:
+          format: date-time
+          type: number
+          x-stream-index: "002"
+        max_age_seconds:
+          format: int64
+          type: integer
+          x-stream-index: "004"
+        queue_capacity:
+          format: int32
+          type: integer
+          x-stream-index: "006"
+        skipped_at:
+          format: date-time
+          type: number
+          x-stream-index: "001"
+      required:
+      - skipped_at
       type: object
     NotificationMarkUnreadEvent:
       description: Emitted when a channel/thread is marked as unread.
@@ -24914,97 +26115,97 @@ components:
       properties:
         apn_auth_key:
           type: string
-          x-stream-index: "012"
+          x-stream-index: "011"
         apn_auth_type:
           type: string
-          x-stream-index: "017"
+          x-stream-index: "016"
         apn_development:
           type: boolean
-          x-stream-index: "018"
+          x-stream-index: "017"
         apn_host:
           type: string
-          x-stream-index: "019"
+          x-stream-index: "018"
         apn_key_id:
           type: string
-          x-stream-index: "013"
+          x-stream-index: "012"
         apn_notification_template:
           type: string
-          x-stream-index: "020"
+          x-stream-index: "019"
         apn_p12_cert:
           type: string
-          x-stream-index: "014"
+          x-stream-index: "013"
         apn_team_id:
           type: string
-          x-stream-index: "015"
+          x-stream-index: "014"
         apn_topic:
           type: string
-          x-stream-index: "016"
+          x-stream-index: "015"
         created_at:
           format: date-time
           type: number
-          x-stream-index: "008"
+          x-stream-index: "007"
         description:
           maxLength: 128
           type: string
-          x-stream-index: "007"
+          x-stream-index: "006"
         disabled_at:
           format: date-time
           type: number
-          x-stream-index: "010"
+          x-stream-index: "009"
         disabled_reason:
           maxLength: 255
           type: string
-          x-stream-index: "011"
+          x-stream-index: "010"
         firebase_apn_template:
           type: string
-          x-stream-index: "025"
+          x-stream-index: "024"
         firebase_credentials:
           type: string
-          x-stream-index: "022"
+          x-stream-index: "021"
         firebase_data_template:
           type: string
-          x-stream-index: "023"
+          x-stream-index: "022"
         firebase_host:
           type: string
-          x-stream-index: "026"
+          x-stream-index: "025"
         firebase_notification_template:
           type: string
-          x-stream-index: "024"
+          x-stream-index: "023"
         firebase_server_key:
           type: string
-          x-stream-index: "021"
+          x-stream-index: "020"
         huawei_app_id:
           type: string
-          x-stream-index: "027"
+          x-stream-index: "026"
         huawei_app_secret:
           type: string
-          x-stream-index: "028"
+          x-stream-index: "027"
         huawei_host:
           type: string
-          x-stream-index: "032"
+          x-stream-index: "031"
         name:
           maxLength: 36
           minLength: 1
           type: string
-          x-stream-index: "005"
+          x-stream-index: "004"
         push_templates:
           items:
             $ref: '#/components/schemas/PushTemplate'
           type: array
-          x-stream-index: "031"
+          x-stream-index: "030"
         type:
           type: string
-          x-stream-index: "006"
+          x-stream-index: "005"
         updated_at:
           format: date-time
           type: number
-          x-stream-index: "009"
+          x-stream-index: "008"
         xiaomi_app_secret:
           type: string
-          x-stream-index: "030"
+          x-stream-index: "029"
         xiaomi_package_name:
           type: string
-          x-stream-index: "029"
+          x-stream-index: "028"
       required:
       - name
       - type
@@ -25257,10 +26458,10 @@ components:
         created_at:
           format: date-time
           type: number
-          x-stream-index: "007"
+          x-stream-index: "006"
         enable_push:
           type: boolean
-          x-stream-index: "003"
+          x-stream-index: "002"
         event_type:
           enum:
           - message.new
@@ -25274,14 +26475,14 @@ components:
           - feeds.follow.created
           - feeds.notification_feed.updated
           type: string
-          x-stream-index: "005"
+          x-stream-index: "004"
         template:
           type: string
-          x-stream-index: "006"
+          x-stream-index: "005"
         updated_at:
           format: date-time
           type: number
-          x-stream-index: "008"
+          x-stream-index: "007"
       required:
       - enable_push
       - event_type
@@ -26649,6 +27850,11 @@ components:
               - $lt
               - $lte
               type: string
+            nora_verdict:
+              operators:
+              - $eq
+              - $in
+              type: string
             policy:
               operators:
               - $eq
@@ -27952,6 +29158,99 @@ components:
       - ai_image_subclassifications
       - duration
       type: object
+    QueryNoraInsightsRequest:
+      description: Page of Nora insight cards, newest created first
+      nullable: true
+      properties:
+        ids:
+          description: Only these insight IDs, within this app and the enabled detector
+            kinds
+          items:
+            type: string
+          maxItems: 100
+          title: IDs
+          type: array
+          x-stream-index: "001"
+        kind:
+          description: Only cards of this detector kind, such as user_finding, suggestion
+            or category_spike. Do not set this together with kinds
+          title: Kind
+          type: string
+          x-stream-index: "002"
+        kinds:
+          description: Only cards of these detector kinds. Do not set this together
+            with kind
+          items:
+            type: string
+          maxItems: 8
+          title: Kinds
+          type: array
+          x-stream-index: "003"
+        limit:
+          description: How many cards to return, 0 to 100. Defaults to 25
+          format: int32
+          maximum: 100
+          minimum: 0
+          title: Limit
+          type: integer
+          x-stream-index: "005.001"
+        next:
+          description: Cursor for the next page
+          title: Next
+          type: string
+          x-stream-index: "005.002"
+        prev:
+          description: Cursor for the previous page
+          title: Prev
+          type: string
+          x-stream-index: "005.003"
+        status:
+          description: 'Only cards in these statuses: open, dismissed, applied, resolved'
+          items:
+            type: string
+          maxItems: 4
+          title: Status
+          type: array
+          x-stream-index: "004"
+      title: QueryNoraInsightsRequest
+      type: object
+    QueryNoraInsightsResponse:
+      description: Nora insight cards, newest created first
+      nullable: true
+      properties:
+        available_kinds:
+          description: Insight types this app can filter to, apart from user findings
+          items:
+            type: string
+          title: Available kinds
+          type: array
+          x-stream-index: "002"
+        duration:
+          type: string
+          x-stream-index: "004.001"
+        insights:
+          description: The cards of this page
+          items:
+            $ref: '#/components/schemas/NoraInsightResponse'
+          title: Insights
+          type: array
+          x-stream-index: "001"
+        next:
+          description: Cursor for the next page. Absent on the last page
+          title: Next
+          type: string
+          x-stream-index: "003.001"
+        prev:
+          description: Cursor for the previous page. Absent on the first page
+          title: Prev
+          type: string
+          x-stream-index: "003.002"
+      required:
+      - insights
+      - available_kinds
+      - duration
+      title: QueryNoraInsightsResponse
+      type: object
     QueryPollVotesRequest:
       nullable: true
       properties:
@@ -28410,10 +29709,12 @@ components:
             agent_review_action:
               operators:
               - $eq
+              - $in
               type: string
             agent_reviewed:
               operators:
               - $eq
+              - $in
               type: boolean
             ai_text_severity:
               operators:
@@ -28668,6 +29969,28 @@ components:
               - $in
               - $lt
               - $lte
+              type: string
+            nora_agreement:
+              operators:
+              - $eq
+              type: string
+            nora_closed:
+              operators:
+              - $eq
+              type: boolean
+            nora_confidence:
+              operators:
+              - $eq
+              type: string
+            nora_rule_id:
+              operators:
+              - $eq
+              - $in
+              type: string
+            nora_verdict:
+              operators:
+              - $eq
+              - $in
               type: string
             queue_type:
               operators:
@@ -30950,17 +32273,17 @@ components:
         app_pk:
           format: int64
           type: integer
-          x-stream-index: "003"
+          x-stream-index: "002"
         config:
           $ref: '#/components/schemas/PolicyConfig'
-          x-stream-index: "005"
+          x-stream-index: "004"
         enabled_at:
           format: date-time
           type: number
-          x-stream-index: "006"
+          x-stream-index: "005"
         policy:
           type: string
-          x-stream-index: "004"
+          x-stream-index: "003"
       required:
       - app_pk
       - policy
@@ -33787,25 +35110,25 @@ components:
         completed_at:
           format: date-time
           type: number
-          x-stream-index: "009"
+          x-stream-index: "008"
         created_at:
           format: date-time
           type: number
-          x-stream-index: "007"
+          x-stream-index: "006"
         current_step:
           $ref: '#/components/schemas/SetupStep'
-          x-stream-index: "004"
+          x-stream-index: "003"
         setup_data:
           additionalProperties: {}
           type: object
-          x-stream-index: "006"
+          x-stream-index: "005"
         status:
           $ref: '#/components/schemas/SetupStatus'
-          x-stream-index: "005"
+          x-stream-index: "004"
         updated_at:
           format: date-time
           type: number
-          x-stream-index: "008"
+          x-stream-index: "007"
       required:
       - current_step
       - status
@@ -34474,6 +35797,15 @@ components:
           title: Nora action
           type: string
           x-stream-index: "001.004"
+        nora_verdict:
+          description: What Nora concluded about the item in the corrected review
+          enum:
+          - violation
+          - false_positive
+          - uncertain
+          title: Nora verdict
+          type: string
+          x-stream-index: "001.014"
         reason:
           description: Why the moderator disagreed
           title: Reason
@@ -39149,35 +40481,35 @@ components:
         app_pk:
           format: int64
           type: integer
-          x-stream-index: "003"
+          x-stream-index: "002"
         created_at:
           format: date-time
           type: number
-          x-stream-index: "009"
+          x-stream-index: "008"
         created_by:
           type: string
-          x-stream-index: "011"
+          x-stream-index: "010"
         description:
           type: string
-          x-stream-index: "007"
+          x-stream-index: "006"
         id:
           type: string
-          x-stream-index: "004"
+          x-stream-index: "003"
         members:
           items:
             $ref: '#/components/schemas/UserGroupMember'
           type: array
-          x-stream-index: "008"
+          x-stream-index: "007"
         name:
           type: string
-          x-stream-index: "006"
+          x-stream-index: "005"
         team_id:
           type: string
-          x-stream-index: "005"
+          x-stream-index: "004"
         updated_at:
           format: date-time
           type: number
-          x-stream-index: "010"
+          x-stream-index: "009"
       required:
       - app_pk
       - id
@@ -39279,20 +40611,20 @@ components:
         app_pk:
           format: int64
           type: integer
-          x-stream-index: "003"
+          x-stream-index: "002"
         created_at:
           format: date-time
           type: number
-          x-stream-index: "007"
+          x-stream-index: "006"
         group_id:
           type: string
-          x-stream-index: "004"
+          x-stream-index: "003"
         is_admin:
           type: boolean
-          x-stream-index: "006"
+          x-stream-index: "005"
         user_id:
           type: string
-          x-stream-index: "005"
+          x-stream-index: "004"
       required:
       - app_pk
       - group_id
@@ -40604,6 +41936,7 @@ components:
           moderation.flagged: '#/components/schemas/ModerationFlaggedEvent'
           moderation.image_analysis.complete: '#/components/schemas/ModerationImageAnalysisCompleteEvent'
           moderation.mark_reviewed: '#/components/schemas/ModerationMarkReviewedEvent'
+          moderation.nora_insight: '#/components/schemas/NoraInsightEvent'
           moderation.text_analysis.complete: '#/components/schemas/ModerationTextAnalysisCompleteEvent'
           moderation_check.completed: '#/components/schemas/ModerationCheckCompletedEvent'
           moderation_rule.triggered: '#/components/schemas/ModerationRulesTriggeredEvent'
@@ -40703,6 +42036,7 @@ components:
       - $ref: '#/components/schemas/ModerationMarkReviewedEvent'
       - $ref: '#/components/schemas/ModerationRulesTriggeredEvent'
       - $ref: '#/components/schemas/ModerationTextAnalysisCompleteEvent'
+      - $ref: '#/components/schemas/NoraInsightEvent'
       - $ref: '#/components/schemas/NotificationMarkUnreadEvent'
       - $ref: '#/components/schemas/NotificationThreadMessageNewEvent'
       - $ref: '#/components/schemas/PendingMessageEvent'
@@ -40997,7 +42331,7 @@ components:
       type: apiKey
 info:
   title: Stream API
-  version: v241.47.1
+  version: v242.0.0
   x-stream-breaking-change-lines:
     AI-1473 (2026-10-20):
       go:
@@ -50422,6 +51756,155 @@ paths:
                 $ref: '#/components/schemas/APIError'
           description: Too many requests
       summary: Mute
+      tags:
+      - product:moderation
+  /api/v2/moderation/nora/insights:
+    post:
+      description: |
+        List Nora's insight cards for this app, newest created first. Filter with kind or kinds. available_kinds is every insight type the app can filter to, apart from user findings
+      operationId: query_nora_insights
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/QueryNoraInsightsRequest'
+        description: QueryNoraInsightsRequest
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/QueryNoraInsightsResponse'
+          description: QueryNoraInsightsResponse
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Bad request
+        "429":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Too many requests
+      summary: Query Nora insights
+      tags:
+      - product:moderation
+  /api/v2/moderation/nora/insights/{id}/applied:
+    post:
+      description: |
+        Mark one of Nora's insight cards as done. It reopens only when new evidence after this crosses the bar again
+      operationId: mark_nora_insight_applied
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          description: Insight card id
+          title: ID
+          type: string
+          writeOnly: true
+          x-stream-index: "001"
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NoraInsightCardResponse'
+          description: NoraInsightCardResponse
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Bad request
+        "429":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Too many requests
+      summary: Mark Nora insight applied
+      tags:
+      - product:moderation
+  /api/v2/moderation/nora/insights/{id}/dismiss:
+    post:
+      description: |
+        Dismiss one of Nora's insight cards. A dismissed card reopens only at twice its evidence, and never with never_again
+      operationId: dismiss_nora_insight
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          description: Insight card id
+          title: ID
+          type: string
+          writeOnly: true
+          x-stream-index: "001"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DismissNoraInsightRequest'
+        description: DismissNoraInsightRequest
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NoraInsightCardResponse'
+          description: NoraInsightCardResponse
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Bad request
+        "429":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Too many requests
+      summary: Dismiss Nora insight
+      tags:
+      - product:moderation
+  /api/v2/moderation/nora/insights/dismiss:
+    post:
+      description: |
+        Dismiss up to 100 open Nora insight cards. Cards that are missing, already closed, or of a kind this app cannot see are left as they are
+      operationId: bulk_dismiss_nora_insights
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BulkDismissNoraInsightsRequest'
+        description: BulkDismissNoraInsightsRequest
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BulkDismissNoraInsightsResponse'
+          description: BulkDismissNoraInsightsResponse
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Bad request
+        "429":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Too many requests
+      summary: Dismiss Nora insights
       tags:
       - product:moderation
   /api/v2/moderation/policy_tests/runs/{id}:
