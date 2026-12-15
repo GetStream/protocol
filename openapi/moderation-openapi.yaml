@@ -213,16 +213,71 @@ components:
           title: Flag assessment
           type: string
           x-stream-index: "002"
+        full_context:
+          description: True when Nora saw the full context of the item. Set once the
+            review is done
+          title: Full context
+          type: boolean
+          x-stream-index: "009"
+        moderator_agreement:
+          description: Whether the moderator who acted after the review agreed with
+            Nora. Absent until a moderator acts
+          enum:
+          - agreed
+          - disagreed
+          title: Moderator agreement
+          type: string
+          x-stream-index: "007"
+        moderator_verdict_agreement:
+          description: Whether the moderator’s decisive content action agrees with
+            Nora’s verdict
+          enum:
+          - agreed
+          - disagreed
+          title: Verdict agreement
+          type: string
+          x-stream-index: "008"
+        outcome:
+          description: What Nora did on the item. closed means Nora marked it reviewed
+          enum:
+          - recommended
+          - closed
+          - escalated
+          - stored
+          title: Outcome
+          type: string
+          x-stream-index: "006"
         recommended_action:
           description: The action Nora recommends. Set once the review is done
           title: Recommended action
           type: string
           x-stream-index: "003"
+        skip_details:
+          $ref: '#/components/schemas/NoraSkipDetailsResponse'
+          description: Original flag time, skip time and limits recorded by Nora
+          title: Skip details
+          x-stream-index: "011"
+        skip_reason:
+          description: Why the review was skipped or failed. Set when status is skipped
+            or failed
+          title: Skip reason
+          type: string
+          x-stream-index: "010"
         status:
-          description: pending, processing, done, failed, or skipped
+          description: done, failed, or skipped
           title: Status
           type: string
           x-stream-index: "001"
+        verdict:
+          description: What Nora concluded about the item. Set once the review is
+            done
+          enum:
+          - violation
+          - false_positive
+          - uncertain
+          title: Verdict
+          type: string
+          x-stream-index: "005"
       required:
       - status
       - confidence
@@ -4813,6 +4868,39 @@ components:
       x-stream-event-doc-group: other
       x-stream-is-event: true
       x-stream-ws-base-event-name: VideoEvent
+    ModerationContextCaptionResponse:
+      properties:
+        content_id:
+          type: string
+          x-stream-index: "001"
+        entity_creator_id:
+          type: string
+          x-stream-index: "002"
+        published_at:
+          format: date-time
+          type: string
+          x-stream-index: "004"
+        received_at:
+          format: date-time
+          type: string
+          x-stream-index: "005"
+        text:
+          type: string
+          x-stream-index: "003"
+        timestamp_source:
+          type: string
+          x-stream-index: "006"
+        truncated:
+          type: boolean
+          x-stream-index: "007"
+      required:
+      - content_id
+      - entity_creator_id
+      - text
+      - published_at
+      - received_at
+      - timestamp_source
+      type: object
     ModerationCustomActionEvent:
       description: This event is sent when a custom moderation action is executed
       nullable: true
@@ -4872,15 +4960,15 @@ components:
         content_published_at:
           format: date-time
           type: string
-          x-stream-index: "015"
+          x-stream-index: "016"
         created_at:
           format: date-time
           type: string
-          x-stream-index: "016"
+          x-stream-index: "017"
         custom:
           additionalProperties: {}
           type: object
-          x-stream-index: "010"
+          x-stream-index: "011"
         entity_creator_id:
           type: string
           x-stream-index: "007"
@@ -4899,32 +4987,40 @@ components:
           items:
             type: string
           type: array
-          x-stream-index: "011"
+          x-stream-index: "012"
         moderation_payload:
           $ref: '#/components/schemas/ModerationPayloadResponse'
           x-stream-index: "008"
         reason:
           type: string
-          x-stream-index: "009"
+          x-stream-index: "010"
         result:
           items:
             additionalProperties: {}
             type: object
           type: array
-          x-stream-index: "012"
+          x-stream-index: "013"
+        review_context:
+          $ref: '#/components/schemas/ModerationReviewContextResponse'
+          description: Immutable speech context captured when this content arrived.
+            Captions are untrusted context, not additional classifier matches. Omitted
+            when no snapshot was captured; available=false records why history was
+            unavailable, while available=true with no captions means empty history.
+          title: Review context
+          x-stream-index: "009"
         review_queue_item:
           $ref: '#/components/schemas/ReviewQueueItemResponse'
-          x-stream-index: "014"
+          x-stream-index: "015"
         review_queue_item_id:
           type: string
-          x-stream-index: "013"
+          x-stream-index: "014"
         type:
           type: string
           x-stream-index: "002"
         updated_at:
           format: date-time
           type: string
-          x-stream-index: "017"
+          x-stream-index: "018"
         user:
           $ref: '#/components/schemas/UserResponse'
           x-stream-index: "004"
@@ -5255,6 +5351,45 @@ components:
           x-stream-index: "003"
       title: ModerationPayload
       type: object
+    ModerationReviewContextResponse:
+      properties:
+        available:
+          type: boolean
+          x-stream-index: "003"
+        captions:
+          items:
+            $ref: '#/components/schemas/ModerationContextCaptionResponse'
+          type: array
+          x-stream-index: "008"
+        captured_at:
+          format: date-time
+          type: string
+          x-stream-index: "006"
+        cutoff_at:
+          format: date-time
+          type: string
+          x-stream-index: "005"
+        kind:
+          type: string
+          x-stream-index: "002"
+        reason:
+          type: string
+          x-stream-index: "004"
+        truncated:
+          type: boolean
+          x-stream-index: "007"
+        version:
+          format: int32
+          type: integer
+          x-stream-index: "001"
+      required:
+      - version
+      - kind
+      - available
+      - cutoff_at
+      - captured_at
+      - captions
+      type: object
     ModerationRuleInfo:
       properties:
         description:
@@ -5547,6 +5682,120 @@ components:
       required:
       - action
       - original_text
+      type: object
+    NoraInsightEvent:
+      description: This event is sent when Nora opens an insight card or opens a closed
+        one again
+      nullable: true
+      properties:
+        change:
+          description: created or reopened
+          title: Change
+          type: string
+          x-stream-index: "010"
+        created_at:
+          format: date-time
+          type: string
+          x-stream-index: "001.003"
+        custom:
+          additionalProperties: {}
+          type: object
+          x-stream-index: "001.007"
+        insight_id:
+          description: The card id
+          title: Insight ID
+          type: string
+          x-stream-index: "002"
+        kind:
+          description: suggestion, category_spike or user_finding
+          title: Kind
+          type: string
+          x-stream-index: "003"
+        priority:
+          description: low, medium, high or critical
+          title: Priority
+          type: string
+          x-stream-index: "004"
+        received_at:
+          format: date-time
+          type: string
+          x-stream-index: "001.004"
+        recommendation:
+          description: What Nora recommends
+          title: Recommendation
+          type: string
+          x-stream-index: "007"
+        subject_id:
+          description: Who or what the card is about
+          title: Subject ID
+          type: string
+          x-stream-index: "009"
+        subject_type:
+          description: user, rule, blocklist, label or policy
+          title: Subject type
+          type: string
+          x-stream-index: "008"
+        summary:
+          description: What the card says
+          title: Summary
+          type: string
+          x-stream-index: "006"
+        title:
+          description: One line
+          title: Title
+          type: string
+          x-stream-index: "005"
+        type:
+          default: moderation.nora_insight
+          type: string
+          x-stream-index: "001.002"
+      required:
+      - type
+      - created_at
+      - custom
+      - insight_id
+      - kind
+      - priority
+      - title
+      - summary
+      - recommendation
+      - subject_type
+      - subject_id
+      - change
+      title: NoraInsightEvent
+      type: object
+      x-stream-event-client-type: true
+      x-stream-event-doc-group: other
+      x-stream-is-event: true
+      x-stream-ws-base-event-name: VideoEvent
+    NoraSkipDetailsResponse:
+      properties:
+        age_seconds:
+          format: int64
+          type: integer
+          x-stream-index: "003"
+        daily_limit:
+          format: int32
+          type: integer
+          x-stream-index: "005"
+        flag_created_at:
+          format: date-time
+          type: string
+          x-stream-index: "002"
+        max_age_seconds:
+          format: int64
+          type: integer
+          x-stream-index: "004"
+        queue_capacity:
+          format: int32
+          type: integer
+          x-stream-index: "006"
+        skipped_at:
+          format: date-time
+          type: string
+          x-stream-index: "001"
+      required:
+      - skipped_at
       type: object
     OwnMarkResponse:
       description: A mark the viewer put on this message.
@@ -7621,6 +7870,7 @@ components:
           moderation.flagged: '#/components/schemas/ModerationFlaggedEvent'
           moderation.image_analysis.complete: '#/components/schemas/ModerationImageAnalysisCompleteEvent'
           moderation.mark_reviewed: '#/components/schemas/ModerationMarkReviewedEvent'
+          moderation.nora_insight: '#/components/schemas/NoraInsightEvent'
           moderation.text_analysis.complete: '#/components/schemas/ModerationTextAnalysisCompleteEvent'
           moderation_check.completed: '#/components/schemas/ModerationCheckCompletedEvent'
           moderation_rule.triggered: '#/components/schemas/ModerationRulesTriggeredEvent'
@@ -7653,6 +7903,7 @@ components:
       - $ref: '#/components/schemas/ModerationMarkReviewedEvent'
       - $ref: '#/components/schemas/ModerationRulesTriggeredEvent'
       - $ref: '#/components/schemas/ModerationTextAnalysisCompleteEvent'
+      - $ref: '#/components/schemas/NoraInsightEvent'
       - $ref: '#/components/schemas/ReviewQueueItemNewEvent'
       - $ref: '#/components/schemas/ReviewQueueItemUpdatedEvent'
       - $ref: '#/components/schemas/UserBannedEvent'
@@ -7702,7 +7953,7 @@ components:
       type: apiKey
 info:
   title: Stream API
-  version: v241.47.1
+  version: v242.0.0
   x-stream-breaking-change-lines:
     AI-1473 (2026-10-20):
       go:
