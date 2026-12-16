@@ -78,6 +78,19 @@ components:
       - metric
       - reason
       type: object
+    AcceptCallRequest:
+      description: AcceptCallRequest is the payload for accepting a call.
+      nullable: true
+      properties:
+        ring_id:
+          description: The ring this accept answers, from the ring_id of the call.ring
+            event or of the ring, get-or-create or join response. When it names no
+            pending ring of the call that rang the user, the newest such ring is accepted
+          title: RingID
+          type: string
+          x-stream-index: "003"
+      title: AcceptCallRequest
+      type: object
     AcceptCallResponse:
       description: AcceptCallResponse is the payload for accepting a call.
       nullable: true
@@ -3144,7 +3157,7 @@ components:
           x-stream-index: "016"
         lifecycle:
           $ref: '#/components/schemas/LifecycleSettingsRequest'
-          x-stream-index: "018"
+          x-stream-index: "019"
         limits:
           $ref: '#/components/schemas/LimitsSettingsRequest'
           x-stream-index: "014"
@@ -3166,6 +3179,9 @@ components:
         thumbnails:
           $ref: '#/components/schemas/ThumbnailsSettingsRequest'
           x-stream-index: "013"
+        transcoding:
+          $ref: '#/components/schemas/TranscodingSettingsRequest'
+          x-stream-index: "018"
         transcription:
           $ref: '#/components/schemas/TranscriptionSettingsRequest'
           x-stream-index: "011"
@@ -3190,7 +3206,7 @@ components:
         extra_opts:
           additionalProperties: {}
           type: object
-          x-stream-index: "019"
+          x-stream-index: "020"
         frame_recording:
           $ref: '#/components/schemas/FrameRecordingSettingsResponse'
           x-stream-index: "008"
@@ -3205,7 +3221,7 @@ components:
           x-stream-index: "016"
         lifecycle:
           $ref: '#/components/schemas/LifecycleSettingsResponse'
-          x-stream-index: "018"
+          x-stream-index: "019"
         limits:
           $ref: '#/components/schemas/LimitsSettingsResponse'
           x-stream-index: "014"
@@ -3227,6 +3243,9 @@ components:
         thumbnails:
           $ref: '#/components/schemas/ThumbnailsSettingsResponse'
           x-stream-index: "013"
+        transcoding:
+          $ref: '#/components/schemas/TranscodingSettingsResponse'
+          x-stream-index: "018"
         transcription:
           $ref: '#/components/schemas/TranscriptionSettingsResponse'
           x-stream-index: "011"
@@ -3250,6 +3269,7 @@ components:
       - limits
       - session
       - encryption
+      - transcoding
       - lifecycle
       type: object
     CallStateResponseFields:
@@ -4683,6 +4703,7 @@ components:
       - freeze-channel
       - join-channel
       - leave-channel
+      - mark-read
       - mute-channel
       - notify-channel
       - notify-group
@@ -4731,6 +4752,8 @@ components:
         freeze-channel: Ability to freeze or unfreeze the channel.
         join-channel: Ability to join channel (add own membership).
         leave-channel: Ability to leave the channel (remove own membership).
+        mark-read: Ability to mark the channel read or unread. Without it the user
+          has no read state or unread count in this channel.
         mute-channel: Ability to mute the channel.
         notify-channel: Ability to notify all channel members using @channel mention.
         notify-group: Ability to notify channel members using user group mentions.
@@ -7566,6 +7589,12 @@ components:
             $ref: '#/components/schemas/OwnCapability'
           type: array
           x-stream-index: "001.004"
+        ring_id:
+          description: 'The ring this request sent, when it had ring: true and a ring
+            went out. Send it back as ring_id on join, accept and reject'
+          title: RingID
+          type: string
+          x-stream-index: "004"
       required:
       - call
       - members
@@ -8528,7 +8557,7 @@ components:
             type: string
           title: PlaybackCapabilities
           type: array
-          x-stream-index: "014"
+          x-stream-index: "015"
         prefer:
           description: 'Playback mode the client prefers for this join, e.g. after
             a failed WebRTC join. One of: hls. Only honoured when listed in playback_capabilities
@@ -8537,20 +8566,34 @@ components:
           - hls
           title: Prefer
           type: string
-          x-stream-index: "015"
+          x-stream-index: "016"
         ring:
           description: if true and the call is created, the notification will include
             ring=true
           title: Ring
           type: boolean
           x-stream-index: "004"
+        ring_id:
+          description: The ring this join answers, from the ring_id of the call.ring
+            event or of the ring, get-or-create or join response. Recorded against
+            that ring; ignored when it names no ring of this call that rang the user
+          title: RingID
+          type: string
+          x-stream-index: "018"
+        transcode:
+          description: whether the client intends to publish a single high-quality
+            layer for server-side transcoding; only honoured when the call's transcoding
+            mode is available
+          title: Transcode
+          type: boolean
+          x-stream-index: "014"
         unified_session_id:
           description: SDK session ID for this call, the same value the SDK sends
             for its WebRTC sessions and HLS stats reports
           maxLength: 64
           title: UnifiedSessionID
           type: string
-          x-stream-index: "016"
+          x-stream-index: "017"
         video:
           type: boolean
           x-stream-index: "006"
@@ -8595,6 +8638,12 @@ components:
             joining the SFU
           title: Playback
           x-stream-index: "006"
+        ring_id:
+          description: 'The ring this join sent, when the request had ring: true and
+            a ring went out. Send it back as ring_id on join, accept and reject'
+          title: RingID
+          type: string
+          x-stream-index: "007"
         stats_options:
           $ref: '#/components/schemas/StatsOptions'
           x-stream-index: "004"
@@ -9677,6 +9726,7 @@ components:
       - stop-raw-record-call
       - stop-record-call
       - stop-transcription-call
+      - transcode-call
       - update-call
       - update-call-member
       - update-call-permissions
@@ -12889,6 +12939,13 @@ components:
           title: Reason
           type: string
           x-stream-index: "003"
+        ring_id:
+          description: The ring this reject answers, from the ring_id of the call.ring
+            event or of the ring, get-or-create or join response. When it names no
+            pending ring of the call that rang the user, the newest such ring is rejected
+          title: RingID
+          type: string
+          x-stream-index: "004"
       title: RejectCallRequest
       type: object
     RejectCallResponse:
@@ -15031,6 +15088,37 @@ components:
       required:
       - track_type
       - duration_seconds
+      type: object
+    TranscodingSettingsRequest:
+      properties:
+        mode:
+          description: 'Server-side WebRTC transcoding mode. One of: available, disabled,
+            auto-on'
+          enum:
+          - available
+          - disabled
+          - auto-on
+          title: Mode
+          type: string
+          x-stream-index: "001"
+      title: TranscodingSettingsRequest
+      type: object
+    TranscodingSettingsResponse:
+      description: TranscodingSettings is the payload for server-side WebRTC transcoding
+        settings
+      properties:
+        mode:
+          description: the resolved server-side WebRTC transcoding mode for the call
+          enum:
+          - available
+          - disabled
+          - auto-on
+          title: Mode
+          type: string
+          x-stream-index: "001"
+      required:
+      - mode
+      title: TranscodingSettingsResponse
       type: object
     TranscriptLanguageResponse:
       properties:
@@ -17265,7 +17353,7 @@ components:
       type: apiKey
 info:
   title: Stream API
-  version: v242.2.1
+  version: v242.2.2
   x-stream-breaking-change-lines:
     AI-1473 (2026-10-20):
       go:
@@ -18627,6 +18715,10 @@ info:
         to the 'event' response property 'oneOf' list for the response status '201'
       - added '#/components/schemas/CallDataEvent' to the 'WSEvent/' response property
         'oneOf' list
+    VID-2187 (2026-12-14):
+      wire:
+      - POST /api/v2/video/call/{type}/{id}/accept added required request body
+      - POST /video/call/{type}/{id}/accept added required request body
   x-stream-breaking-changes:
     go:
     - AI-1473 (2026-10-20)
@@ -18684,6 +18776,7 @@ info:
     - MOD2-1486 (2026-10-02)
     - MOD2-789 (2026-10-05)
     - VID-1835 (2026-11-18)
+    - VID-2187 (2026-12-14)
 openapi: 3.0.3
 paths:
   /api/v2/app:
@@ -20878,6 +20971,13 @@ paths:
           type: string
           writeOnly: true
           x-stream-index: "001.002"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AcceptCallRequest'
+        description: AcceptCallRequest
+        required: true
       responses:
         "201":
           content:
