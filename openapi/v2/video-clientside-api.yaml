@@ -5382,6 +5382,13 @@ components:
       - duration
       title: Response
       type: object
+    CollectionStatus:
+      description: Enrichment status of a collection entry.
+      enum:
+      - ok
+      - notfound
+      title: CollectionStatus
+      type: string
     Command:
       description: Represents custom chat command
       nullable: true
@@ -6283,6 +6290,13 @@ components:
           type: array
           x-stream-docs-page-id: message_format#attachment-format
           x-stream-index: "004"
+        collection_refs:
+          description: Feeds collections this message references, as name:id
+          items:
+            type: string
+          title: Collection References
+          type: array
+          x-stream-index: "014"
         custom:
           additionalProperties: {}
           type: object
@@ -6597,6 +6611,54 @@ components:
       required:
       - duration
       title: EndCallResponse
+      type: object
+    EnrichedCollectionResponse:
+      properties:
+        created_at:
+          description: When the collection was created
+          format: date-time
+          title: Created At
+          type: number
+          x-stream-index: "001.005"
+        custom:
+          additionalProperties: {}
+          description: Custom data for the collection
+          title: Custom Data
+          type: object
+          x-stream-index: "001.003"
+        id:
+          description: Unique identifier for the collection within its name
+          title: ID
+          type: string
+          x-stream-index: "001.002"
+        name:
+          description: Name/type of the collection
+          title: Name
+          type: string
+          x-stream-index: "001.001"
+        status:
+          $ref: '#/components/schemas/CollectionStatus'
+          description: 'Enrichment status of the collection. One of: ok, notfound'
+          title: Status
+          x-stream-description: 'Enrichment status of the collection. One of: ok,
+            notfound'
+          x-stream-index: "002"
+        updated_at:
+          description: When the collection was last updated
+          format: date-time
+          title: Updated At
+          type: number
+          x-stream-index: "001.006"
+        user_id:
+          description: ID of the user who owns this collection
+          title: User ID
+          type: string
+          x-stream-index: "001.004"
+      required:
+      - name
+      - id
+      - status
+      title: Enriched Collection Response
       type: object
     FastJoinCallRequest:
       nullable: true
@@ -9023,6 +9085,25 @@ components:
           title: Channel CID
           type: string
           x-stream-index: "024"
+        collection_refs:
+          description: Feeds collections this message references, as name:id
+          items:
+            type: string
+          title: Collection References
+          type: array
+          x-stream-index: "046"
+        collections:
+          additionalProperties:
+            $ref: '#/components/schemas/EnrichedCollectionResponse'
+          description: The collections in collection_refs with their current data,
+            keyed by reference. A reference that does not resolve has status notfound
+          title: Collections
+          type: object
+          x-stream-index: "047"
+          x-stream-map:
+            description: The collection behind the reference
+            key: ref
+            title: Collection
         command:
           description: Contains provided slash command
           title: Command
@@ -9047,14 +9128,14 @@ components:
           x-stream-index: "027"
         deleted_for_me:
           type: boolean
-          x-stream-index: "053"
+          x-stream-index: "055"
         deleted_reply_count:
           format: int32
           type: integer
           x-stream-index: "020"
         draft:
           $ref: '#/components/schemas/DraftResponse'
-          x-stream-index: "048"
+          x-stream-index: "050"
         html:
           description: Contains HTML markup of the message. Can only be set when using
             server-side API
@@ -9098,7 +9179,7 @@ components:
             (for example played). Omitted when marks are off for the channel type'
           title: Mark groups
           type: object
-          x-stream-index: "051"
+          x-stream-index: "053"
           x-stream-map:
             description: The marks of this type
             key: type
@@ -9122,7 +9203,7 @@ components:
             users enabled, and only for the first two mentioned users of each message
           title: Mentioned members
           type: object
-          x-stream-index: "054"
+          x-stream-index: "056"
           x-stream-map:
             description: Channel member data for that mentioned user, including channel_role
               and custom
@@ -9178,7 +9259,7 @@ components:
           x-stream-index: "003"
         moderation:
           $ref: '#/components/schemas/ModerationV2Response'
-          x-stream-index: "046"
+          x-stream-index: "048"
         own_marks:
           description: The viewer's own marks on this message, for example played.
             Omitted when marks are off for the channel type
@@ -9186,7 +9267,7 @@ components:
             $ref: '#/components/schemas/OwnMarkResponse'
           title: Own marks
           type: array
-          x-stream-index: "052"
+          x-stream-index: "054"
         own_reactions:
           description: List of 10 latest reactions of authenticated user to this message
           items:
@@ -9270,7 +9351,7 @@ components:
           x-stream-index: "013"
         reminder:
           $ref: '#/components/schemas/ReminderResponseData'
-          x-stream-index: "049"
+          x-stream-index: "051"
         reply_count:
           description: Number of replies to this message
           format: int32
@@ -9285,7 +9366,7 @@ components:
             type: string
           title: Restricted visibility
           type: array
-          x-stream-index: "047"
+          x-stream-index: "049"
         shadowed:
           description: Whether the message was shadowed or not
           title: Shadowed
@@ -9296,7 +9377,7 @@ components:
           $ref: '#/components/schemas/SharedLocationResponseData'
           description: Contains shared location data
           title: Shared Location
-          x-stream-index: "050"
+          x-stream-index: "052"
         show_in_channel:
           description: Whether thread reply should be shown in the channel as well
           title: Show in channel
@@ -17184,7 +17265,7 @@ components:
       type: apiKey
 info:
   title: Stream API
-  version: v242.2.0
+  version: v242.2.1
   x-stream-breaking-change-lines:
     AI-1473 (2026-10-20):
       go:
