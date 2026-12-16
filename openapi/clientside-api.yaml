@@ -7690,6 +7690,32 @@ components:
       - own_capabilities
       title: CallStateResponseFields
       type: object
+    CallStatsListeningStream:
+      description: Estimated listening quality of one received audio stream.
+      properties:
+        estimated_listening_quality:
+          description: Estimated listening quality of this stream alone, 1-5. It covers
+            the network and the receiver's jitter buffer only, not echo, noise, the
+            microphone, the device or the delay.
+          format: double
+          type: number
+          x-stream-index: "003"
+        estimated_mouth_to_ear_ms:
+          description: Estimated mouth-to-ear delay of this stream in milliseconds,
+            when the publisher's round trip time is known.
+          format: int32
+          type: integer
+          x-stream-index: "004"
+        publisher_user_session_id:
+          description: The session that published the stream, when known.
+          type: string
+          x-stream-index: "001"
+        ssrc:
+          type: integer
+          x-stream-index: "002"
+      required:
+      - ssrc
+      type: object
     CallStatsLocation:
       properties:
         accuracy_radius_meters:
@@ -7885,10 +7911,37 @@ components:
           format: int32
           type: integer
           x-stream-index: "019"
+        estimated_listening_quality:
+          description: Listening-time-weighted mean of the users' estimated listening
+            quality, 1-5. It covers the network and the receiver's jitter buffer only,
+            not echo, noise, the microphone, the device or the delay.
+          format: double
+          type: number
+          x-stream-index: "022"
         failed_join_attempts:
           format: int32
           type: integer
           x-stream-index: "021"
+        listening_quality_below_fair_pct:
+          description: 'Share (0-100) of the scored listening time made of time without
+            audio, plus the received audio of users whose received audio as a whole
+            was estimated below fair (3.6). It is not the share of time in which audio
+            was below fair: a user whose audio was estimated fair or better overall
+            adds only their time without audio.'
+          format: int32
+          type: integer
+          x-stream-index: "023"
+        listening_quality_below_fair_users:
+          description: Number of users whose estimated listening quality was below
+            fair (3.6).
+          format: int32
+          type: integer
+          x-stream-index: "025"
+        listening_quality_users:
+          description: Number of users with an estimated listening quality.
+          format: int32
+          type: integer
+          x-stream-index: "024"
         live_sessions:
           format: int32
           type: integer
@@ -7979,6 +8032,25 @@ components:
           format: date-time
           type: number
           x-stream-index: "004"
+        estimated_listening_quality:
+          description: Estimated listening quality of the audio this session received,
+            on the 1-5 MOS scale. An estimate from the client's received-audio statistics
+            (concealment and jitter-buffer delay), calibrated against a perceptual
+            reference; time in which the session should have received audio and got
+            none scores 1. It covers the network and the receiver's jitter buffer
+            only, not echo, noise, the microphone, the device or the delay. Missing
+            with less than 10 s of received audio.
+          format: double
+          type: number
+          x-stream-index: "026"
+        estimated_mouth_to_ear_ms:
+          description: 'Estimated delay from the publisher''s microphone to this session''s
+            speaker, in milliseconds: half of each side''s round trip to its SFU,
+            the receiver''s jitter-buffer delay and a fixed 30 ms. A lower bound:
+            it leaves out the link between SFUs and the devices'' own audio buffers.'
+          format: int32
+          type: integer
+          x-stream-index: "027"
         freezes_duration_ms:
           type: integer
           x-stream-index: "021"
@@ -7994,6 +8066,19 @@ components:
         latency_ms:
           type: integer
           x-stream-index: "020"
+        listening_no_audio_seconds:
+          description: Seconds in which the session should have received audio and
+            got none, scored as 1 in estimated_listening_quality.
+          format: int32
+          type: integer
+          x-stream-index: "028"
+        listening_streams:
+          description: Estimated listening quality per received audio stream, after
+            the session has left.
+          items:
+            $ref: '#/components/schemas/CallStatsListeningStream'
+          type: array
+          x-stream-index: "029"
         location:
           $ref: '#/components/schemas/CallStatsLocation'
           x-stream-index: "015"
@@ -50024,7 +50109,7 @@ components:
       type: apiKey
 info:
   title: Stream API
-  version: v242.1.0
+  version: v242.2.0
   x-stream-breaking-change-lines:
     AI-1473 (2026-10-20):
       go:
