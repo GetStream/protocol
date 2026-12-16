@@ -987,6 +987,54 @@ components:
       x-stream-event-doc-group: other
       x-stream-is-event: true
       x-stream-ws-base-event-name: VideoEvent
+    AsyncExportMessagesSuccessEvent:
+      nullable: true
+      properties:
+        created_at:
+          format: date-time
+          type: string
+          x-stream-index: "003.003"
+        custom:
+          additionalProperties: {}
+          type: object
+          x-stream-index: "003.007"
+        finished_at:
+          format: date-time
+          type: string
+          x-stream-index: "002.003"
+        parts:
+          format: int32
+          type: integer
+          x-stream-index: "001"
+        received_at:
+          format: date-time
+          type: string
+          x-stream-index: "003.004"
+        started_at:
+          format: date-time
+          type: string
+          x-stream-index: "002.002"
+        task_id:
+          type: string
+          x-stream-index: "002.001"
+        type:
+          default: export.messages.success
+          type: string
+          x-stream-index: "003.002"
+      required:
+      - parts
+      - task_id
+      - started_at
+      - finished_at
+      - type
+      - created_at
+      - custom
+      title: AsyncExportMessagesSuccessEvent
+      type: object
+      x-stream-event-client-type: true
+      x-stream-event-doc-group: other
+      x-stream-is-event: true
+      x-stream-ws-base-event-name: VideoEvent
     AsyncExportModerationLogsEvent:
       nullable: true
       properties:
@@ -8814,6 +8862,65 @@ components:
           x-stream-index: "002.001"
         task_id:
           description: ID of the task to export channels
+          title: Task ID
+          type: string
+          x-stream-index: "001"
+      required:
+      - task_id
+      - duration
+      type: object
+    ExportMessagesRequest:
+      nullable: true
+      properties:
+        clear_deleted_message_text:
+          description: Set if deleted message text should be cleared
+          title: Clear deleted message text
+          type: boolean
+          x-stream-index: "001.004"
+        include_fields:
+          description: Subset of message columns to include (defaults to a standard
+            set)
+          items:
+            type: string
+          title: Include fields
+          type: array
+          x-stream-index: "001.003"
+        include_soft_deleted_channels:
+          description: Set if you want to include messages of deleted channels
+          title: Include soft deleted channels
+          type: boolean
+          x-stream-index: "001.006"
+        include_truncated_messages:
+          description: Set if you want to include messages hidden by channel truncation
+          title: Include truncated messages
+          type: boolean
+          x-stream-index: "001.005"
+        since:
+          description: Start of the export window (inclusive)
+          format: date-time
+          title: Since
+          type: string
+          x-stream-index: "001.001"
+        until:
+          description: End of the export window (exclusive)
+          format: date-time
+          title: Until
+          type: string
+          x-stream-index: "001.002"
+      required:
+      - since
+      - until
+      type: object
+    ExportMessagesResponse:
+      nullable: true
+      properties:
+        duration:
+          description: Duration of the request in milliseconds
+          title: Duration
+          type: string
+          x-stream-index: "002.001"
+        task_id:
+          description: ID of the task to export messages
           title: Task ID
           type: string
           x-stream-index: "001"
@@ -28560,6 +28667,8 @@ components:
           export.channels.success: '#/components/schemas/AsyncExportChannelsEvent'
           export.label_results.error: '#/components/schemas/AsyncExportErrorEvent'
           export.label_results.success: '#/components/schemas/AsyncExportLabelResultsEvent'
+          export.messages.error: '#/components/schemas/AsyncExportErrorEvent'
+          export.messages.success: '#/components/schemas/AsyncExportMessagesSuccessEvent'
           export.moderation_logs.error: '#/components/schemas/AsyncExportErrorEvent'
           export.moderation_logs.success: '#/components/schemas/AsyncExportModerationLogsEvent'
           export.review_queue.error: '#/components/schemas/AsyncExportErrorEvent'
@@ -28628,7 +28737,9 @@ components:
       - $ref: '#/components/schemas/AsyncExportErrorEvent'
       - $ref: '#/components/schemas/AsyncExportErrorEvent'
       - $ref: '#/components/schemas/AsyncExportErrorEvent'
+      - $ref: '#/components/schemas/AsyncExportErrorEvent'
       - $ref: '#/components/schemas/AsyncExportLabelResultsEvent'
+      - $ref: '#/components/schemas/AsyncExportMessagesSuccessEvent'
       - $ref: '#/components/schemas/AsyncExportModerationLogsEvent'
       - $ref: '#/components/schemas/AsyncExportReviewQueueEvent'
       - $ref: '#/components/schemas/AsyncExportUsersEvent'
@@ -28956,7 +29067,7 @@ components:
       type: apiKey
 info:
   title: Stream API
-  version: v242.0.2
+  version: v242.0.3
   x-stream-breaking-change-lines:
     AI-1473 (2026-10-20):
       go:
@@ -33364,6 +33475,39 @@ paths:
                 $ref: '#/components/schemas/APIError'
           description: Too many requests
       summary: Query draft messages
+      tags:
+      - product:chat
+  /export/messages:
+    post:
+      description: |
+        Exports every message of the app in a time window to CSV files. The window is half-open: `since` is included and `until` is excluded, and it spans at most 7 days. One export per app runs at a time; a second request while one is pending or running gets a 400 that names the running task. Read the status and the result files through `GET /tasks/{id}`.
+      operationId: ExportMessages
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ExportMessagesRequest'
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExportMessagesResponse'
+          description: Successful response
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Bad request
+        "429":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Too many requests
+      summary: Export messages
       tags:
       - product:chat
   /export/users:
