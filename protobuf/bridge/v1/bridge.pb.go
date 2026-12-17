@@ -25,7 +25,8 @@ type DeliverResponse_Status int32
 
 const (
 	DeliverResponse_STATUS_UNSPECIFIED DeliverResponse_Status = 0
-	// Stored durably; the result is written to the Chat message later.
+	// Queued by the Router; results reach Chat later as receipts or system
+	// messages.
 	DeliverResponse_STATUS_ACCEPTED DeliverResponse_Status = 1
 	// This idempotency_key was already seen in the last 3 days.
 	DeliverResponse_STATUS_DUPLICATE DeliverResponse_Status = 2
@@ -286,7 +287,8 @@ type MessageNew struct {
 	sizeCache     protoimpl.SizeCache
 	unknownFields protoimpl.UnknownFields
 
-	// Chat message id. The Router writes delivery results back onto it.
+	// Chat message id. Delivered and read come back as Chat receipts for it; a
+	// late failure comes back as a system message quoting it.
 	MessageId string `protobuf:"bytes,1,opt,name=message_id,json=messageId,proto3" json:"message_id,omitempty"`
 	// Chat user id of the staff member who sent the message.
 	SenderUserId string `protobuf:"bytes,2,opt,name=sender_user_id,json=senderUserId,proto3" json:"sender_user_id,omitempty"`

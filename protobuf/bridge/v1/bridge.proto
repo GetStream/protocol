@@ -18,13 +18,18 @@ option java_outer_classname = "BridgeV1";
 // or missing header is refused with UNAUTHENTICATED.
 //
 // Business refusals (opted out, messaging window closed, number not owned) are
-// not gRPC errors: the Router accepts the event and writes the refusal onto the
-// Chat message. gRPC errors mean the event was not handled. Chat retries on
+// not gRPC errors and are not written onto the Chat message: the Router accepts
+// the event, counts the refused send, and posts a Chat system message when the
+// conversation state changes. gRPC errors mean the event was not handled.
+//
+// Results come back through Chat itself: delivered and read use Chat's own
+// receipts, and a late per-message WhatsApp failure becomes a Chat system
+// message that quotes the failed message. Chat retries on
 // UNAVAILABLE, DEADLINE_EXCEEDED and RESOURCE_EXHAUSTED; any other error is
 // permanent.
 service ChatBridge {
   // Deliver sends one event per call. The Router answers as soon as the event
-  // is stored; the outcome is written back onto the Chat message later.
+  // is queued; results reach Chat later as receipts or system messages.
   rpc Deliver(DeliverRequest) returns (DeliverResponse);
 
   // SendTyping forwards a typing indicator. Best effort: not stored, not
@@ -70,7 +75,8 @@ message DeliverRequest {
 
 // MessageNew is a new staff message to send to the external user.
 message MessageNew {
-  // Chat message id. The Router writes delivery results back onto it.
+  // Chat message id. Delivered and read come back as Chat receipts for it; a
+  // late failure comes back as a system message quoting it.
   string message_id = 1;
   // Chat user id of the staff member who sent the message.
   string sender_user_id = 2;
@@ -153,7 +159,8 @@ message DeliverResponse {
   // Status is the outcome of Deliver.
   enum Status {
     STATUS_UNSPECIFIED = 0;
-    // Stored durably; the result is written to the Chat message later.
+    // Queued by the Router; results reach Chat later as receipts or system
+    // messages.
     STATUS_ACCEPTED = 1;
     // This idempotency_key was already seen in the last 3 days.
     STATUS_DUPLICATE = 2;

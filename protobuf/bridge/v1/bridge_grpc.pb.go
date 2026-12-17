@@ -28,7 +28,7 @@ const (
 // For semantics around ctx use and closing/ending streaming RPCs, please refer to https://pkg.go.dev/google.golang.org/grpc/?tab=doc#ClientConn.NewStream.
 type ChatBridgeClient interface {
 	// Deliver sends one event per call. The Router answers as soon as the event
-	// is stored; the outcome is written back onto the Chat message later.
+	// is queued; results reach Chat later as receipts or system messages.
 	Deliver(ctx context.Context, in *DeliverRequest, opts ...grpc.CallOption) (*DeliverResponse, error)
 	// SendTyping forwards a typing indicator. Best effort: not stored, not
 	// retried, not deduplicated.
@@ -66,7 +66,7 @@ func (c *chatBridgeClient) SendTyping(ctx context.Context, in *SendTypingRequest
 // for forward compatibility
 type ChatBridgeServer interface {
 	// Deliver sends one event per call. The Router answers as soon as the event
-	// is stored; the outcome is written back onto the Chat message later.
+	// is queued; results reach Chat later as receipts or system messages.
 	Deliver(context.Context, *DeliverRequest) (*DeliverResponse, error)
 	// SendTyping forwards a typing indicator. Best effort: not stored, not
 	// retried, not deduplicated.
