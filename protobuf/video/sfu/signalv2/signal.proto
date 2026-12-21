@@ -1,33 +1,34 @@
-// QCS1 is a minimal, transport-agnostic call signaling protocol designed to sit
-// on top of a QUIC-native SFU endpoint, with identical TLS/TCP or binary
+// Signal v2 is a minimal, transport-agnostic call signaling protocol designed
+// to sit on top of a QUIC-native SFU endpoint, with identical TLS/TCP or binary
 // WebSocket fallback when UDP is blocked.
 //
 // Channel contract:
 // - One reliable, ordered channel for SfuRequest and SfuEvent.
-// - One optional unreliable channel for Activity ticks (falls back to the
-//   reliable channel when unavailable).
+// - One optional unreliable channel (FlowControl) for ephemeral SfuRequest and
+//   SfuEvent messages (such as LiveState), falling back to the reliable channel
+//   when unavailable.
 //
 // Packet framing, RTCP, stats, keepalives, and congestion control belong to the
 // underlying transport layer. Signaling carries only track, encoding, and layer
 // SSRC bindings and materialized call state.
 //
 // ID convention:
-// - 0 is reserved as unset/invalid for participant_id, track_id, state_epoch,
-//   gen, and Activity.seq. Valid values are always >= 1.
-// - participant_id must fit in 24 bits (1..16777215) because Activity.entries
-//   packs it in the upper 24 bits.
-// - state_ver may be 0 before the first call mutation.
+// - 0 is reserved as unset/invalid for participant_id, track_id, epoch,
+//   generation, and LiveState.seq. Valid values are always >= 1.
+// - participant_id must fit in 24 bits (1..16777215) because
+//   LiveState.participant_states packs it in the upper 24 bits.
+// - version may be 0 before the first call mutation.
 // - track_id uses one namespace end-to-end: client-assigned on uplink and
 //   unique within participant_id on downlink.
 
 syntax = "proto3";
 
-package stream.video.sfu.qcs1;
+package stream.video.sfu.signal.v2;
 
-option csharp_namespace = "Stream.Video.v1.Sfu.Qcs1";
-option go_package = "github.com/GetStream/protocol/protobuf/video/sfu/qcs1";
+option csharp_namespace = "Stream.Video.v2.Sfu.Signal";
+option go_package = "github.com/GetStream/protocol/protobuf/video/sfu/signalv2";
 option java_multiple_files = true;
-option java_outer_classname = "SfuQcs1V1";
+option java_outer_classname = "SfuSignalV2";
 
 // Strictly directional client-to-SFU envelope.
 message SfuRequest {
@@ -47,7 +48,7 @@ message SfuEvent {
     Directives directives = 3;
     Migrate migrate = 4;
     Close close = 5;
-    Activity activity = 6;
+    LiveState live_state = 6;
   }
 }
 
@@ -72,7 +73,8 @@ enum CodecId {
 
 // CloseCode determines client reconnect behavior with no redundant booleans:
 // - Terminal (move to closed): LEAVE, REPLACED, KICKED, CALL_ENDED, FORBIDDEN,
-//   E2EE_REQUIRED, STALE_GEN, INVALID, UNSPECIFIED, and unknown future codes.
+//   E2EE_REQUIRED, STALE_GENERATION, INVALID, UNSPECIFIED, and unknown future
+//   codes.
 // - Retry with backoff (keep resume token): DRAIN, CALL_FULL, UNAVAILABLE.
 // - Refresh token and cold Attach (Join): RESUME_EXPIRED, UNAUTHORIZED.
 enum CloseCode {
@@ -87,7 +89,7 @@ enum CloseCode {
   CLOSE_CODE_FORBIDDEN = 8;
   CLOSE_CODE_CALL_FULL = 9;
   CLOSE_CODE_E2EE_REQUIRED = 10;
-  CLOSE_CODE_STALE_GEN = 11;
+  CLOSE_CODE_STALE_GENERATION = 11;
   CLOSE_CODE_INVALID = 12;
   CLOSE_CODE_UNAVAILABLE = 13;
 }
@@ -134,8 +136,8 @@ message Join {
 // migration using a stateless resume token.
 message Resume {
   bytes token = 1;
-  fixed32 state_epoch = 2;
-  uint32 state_ver = 3;
+  fixed32 epoch = 2;
+  uint32 state_version = 3;
 }
 
 // Attach opens or takes over a participant session in one flight.
@@ -148,28 +150,29 @@ message Attach {
     Resume resume = 2;
   }
   // Strictly higher on every reconnect, handover, or migration (>= 1).
-  // The SFU keeps only the highest gen and closes superseded links as REPLACED.
-  uint32 gen = 3;
-  bool want_meta = 4;
+  // The SFU keeps only the highest generation and closes superseded links as
+  // REPLACED.
+  uint32 generation = 3;
+  bool include_metadata = 4;
   bool e2ee = 5;
   repeated CodecId codecs = 6;
   repeated Track active_tracks = 7;
 }
 
 // Attached acknowledges Attach with current session parameters and initial
-// Directives. CallState is omitted when client (state_epoch, state_ver) already
+// Directives. CallState is omitted when client (epoch, state_version) already
 // matches the SFU's current state and the view class is unchanged.
 message Attached {
   string session_id = 1;
   // Short-lived stateless identity and call-membership proof (never caches
   // mutable roles or CallGrants), rotated on Attached and mid-call via
-  // Directives.resume.
-  bytes resume = 2;
-  uint32 resume_ttl_s = 3;
+  // Directives.resume_token.
+  bytes resume_token = 2;
+  uint32 resume_ttl_seconds = 3;
   uint32 self_participant_id = 4;
-  fixed32 state_epoch = 5;
-  uint32 state_ver = 6;
-  fixed32 started_at_s = 7;
+  fixed32 epoch = 5;
+  uint32 state_version = 6;
+  fixed32 started_at_unix = 7;
   bool e2ee_enabled = 8;
   Directives directives = 9;
 }
@@ -190,14 +193,14 @@ message PublishOptionList {
 }
 
 // CallState delivers materialized, chunk-packed snapshots or deltas scoped to
-// (state_epoch, state_ver).
+// (epoch, version).
 //
 // Ordering invariants:
-// - state_epoch changes on SFU restart or cross-SFU Migrate. Any epoch change
-//   forces a fresh snapshot; the client wipes its participant_id table and
-//   re-sends declarative Subscribe targets.
+// - epoch changes on SFU restart or cross-SFU Migrate. Any epoch change forces
+//   a fresh snapshot; the client wipes its participant_id table and re-sends
+//   declarative Subscribe targets.
 // - chunk_index == 0 starts a new chunk sequence and discards any partial buffer.
-//   All chunks in one sequence share (state_epoch, state_ver, is_snapshot);
+//   All chunks in one sequence share (epoch, version, is_snapshot);
 //   participant_count and pins are sent on chunk_index == 0. Clients should
 //   bound buffered pending chunks.
 // - While a multi-chunk sequence streams (more_chunks = true), the SFU holds
@@ -206,8 +209,8 @@ message PublishOptionList {
 //   self, pinned participants, and participants with tracks; silent viewers
 //   that publish a track or get pinned automatically materialize in full.
 message CallState {
-  fixed32 state_epoch = 1;
-  uint32 state_ver = 2;
+  fixed32 epoch = 1;
+  uint32 version = 2;
   bool is_snapshot = 3;
   uint32 chunk_index = 4;
   bool more_chunks = 5;
@@ -230,24 +233,25 @@ message ParticipantCount {
 // - Non-empty user_id denotes a full record (replace stored entry).
 // - backstage always carries the current value on deltas.
 // - tracks == nil leaves tracks unchanged; empty TrackList clears all tracks.
-// - meta == nil leaves meta unchanged; empty ParticipantMeta clears the profile.
+// - metadata == nil leaves metadata unchanged; empty ParticipantMetadata clears
+//   the profile.
 message Participant {
   uint32 participant_id = 1;
   bool backstage = 2;
   string user_id = 3;
   string session_id = 4;
   TrackList tracks = 5;
-  ParticipantMeta meta = 6;
+  ParticipantMetadata metadata = 6;
 }
 
-message ParticipantMeta {
+message ParticipantMetadata {
   string name = 1;
   string image = 2;
   repeated string roles = 3;
   // JSON-encoded custom user data.
   bytes custom = 4;
-  // Seconds elapsed since Attached.started_at_s.
-  uint32 joined_at_delta_s = 5;
+  // Seconds elapsed since Attached.started_at_unix.
+  uint32 joined_at_offset_seconds = 5;
 }
 
 // Track represents one published media track.
@@ -347,9 +351,10 @@ message Directives {
   PublishOptionList publish_options = 2;
   repeated RemoteMute remote_mutes = 3;
   repeated InboundTrackState inbound_states = 4;
-  // Optional rotated resume token sent proactively before resume_ttl_s expires.
-  bytes resume = 5;
-  uint32 resume_ttl_s = 6;
+  // Optional rotated resume token sent proactively before resume_ttl_seconds
+  // expires.
+  bytes resume_token = 5;
+  uint32 resume_ttl_seconds = 6;
 }
 
 message RemoteMute {
@@ -364,12 +369,12 @@ message InboundTrackState {
 }
 
 // Migrate instructs the client to perform a make-before-break handover to url
-// using resume and a strictly higher gen. If the target fails before
-// deadline_ms while the old link is still alive, the client stays on the old
-// link instead of closing.
+// using resume_token and a strictly higher generation. If the target fails
+// before deadline_ms while the old link is still alive, the client stays on the
+// old link instead of closing.
 message Migrate {
   string url = 1;
-  bytes resume = 2;
+  bytes resume_token = 2;
   uint32 deadline_ms = 3;
   GoAwayReason reason = 4;
 }
@@ -380,16 +385,16 @@ message Close {
   CloseCode code = 1;
 }
 
-// Activity carries ephemeral, drop-oldest speaking updates for active
-// participants. Newer ticks overwrite older unsent ticks and must never block
-// media.
-message Activity {
+// LiveState carries ephemeral, drop-oldest participant state updates (speaking
+// status, audio level, connection quality). Newer ticks overwrite older unsent
+// ticks and must never block media.
+message LiveState {
   // Monotonic sequence number so clients ignore out-of-order unreliable ticks.
   uint32 seq = 1;
   // 0 indicates no current dominant speaker.
-  uint32 dominant_participant_id = 2;
+  uint32 dominant_speaker_id = 2;
   // Each entry packs: (participant_id << 8) | (connection_quality_2b << 6) |
   // (is_speaking << 5) | audio_level_5b, where connection_quality is 0..3 and
   // audio_level is 0..31.
-  repeated uint32 entries = 3;
+  repeated uint32 participant_states = 3;
 }
