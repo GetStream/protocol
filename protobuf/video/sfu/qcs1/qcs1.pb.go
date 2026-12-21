@@ -8,12 +8,15 @@
 //   reliable channel when unavailable).
 //
 // Packet framing, RTCP, stats, keepalives, and congestion control belong to the
-// underlying transport layer. Signaling carries only track/encoding SSRC
-// bindings and materialized call state.
+// underlying transport layer. Signaling carries only track, encoding, and layer
+// SSRC bindings and materialized call state.
 //
 // ID convention:
 // - 0 is reserved as unset/invalid for participant_id, track_id, state_epoch,
-//   and gen. Valid values are always >= 1.
+//   gen, and Activity.seq. Valid values are always >= 1.
+// - participant_id must fit in 24 bits (1..16777215) because Activity.entries
+//   packs it in the upper 24 bits.
+// - state_ver may be 0 before the first call mutation.
 // - track_id uses one namespace end-to-end: client-assigned on uplink and
 //   unique within participant_id on downlink.
 
@@ -160,7 +163,7 @@ func (CodecId) EnumDescriptor() ([]byte, []int) {
 
 // CloseCode determines client reconnect behavior with no redundant booleans:
 //   - Terminal (move to closed): LEAVE, REPLACED, KICKED, CALL_ENDED, FORBIDDEN,
-//     E2EE_REQUIRED, STALE_GEN, INVALID.
+//     E2EE_REQUIRED, STALE_GEN, INVALID, UNSPECIFIED, and unknown future codes.
 //   - Retry with backoff (keep resume token): DRAIN, CALL_FULL, UNAVAILABLE.
 //   - Refresh token and cold Attach (Join): RESUME_EXPIRED, UNAUTHORIZED.
 type CloseCode int32
@@ -1000,7 +1003,7 @@ func (*Attach_Resume) isAttach_Mode() {}
 
 // Attached acknowledges Attach with current session parameters and initial
 // Directives. CallState is omitted when client (state_epoch, state_ver) already
-// matches (state_epoch, state_ver) and the view class is unchanged.
+// matches the SFU's current state and the view class is unchanged.
 type Attached struct {
 	state         protoimpl.MessageState
 	sizeCache     protoimpl.SizeCache
@@ -1267,6 +1270,9 @@ func (x *PublishOptionList) GetPublishOptions() []*PublishOption {
 //     forces a fresh snapshot; the client wipes its participant_id table and
 //     re-sends declarative Subscribe targets.
 //   - chunk_index == 0 starts a new chunk sequence and discards any partial buffer.
+//     All chunks in one sequence share (state_epoch, state_ver, is_snapshot);
+//     participant_count and pins are sent on chunk_index == 0. Clients should
+//     bound buffered pending chunks.
 //   - While a multi-chunk sequence streams (more_chunks = true), the SFU holds
 //     concurrent updates and flushes one coalesced delta after more_chunks = false.
 //   - On truncated large calls (truncated = true), the window always contains
@@ -1398,6 +1404,7 @@ type ParticipantCount struct {
 	sizeCache     protoimpl.SizeCache
 	unknownFields protoimpl.UnknownFields
 
+	// Total participants including anonymous viewers.
 	Total     uint32 `protobuf:"varint,1,opt,name=total,proto3" json:"total,omitempty"`
 	Anonymous uint32 `protobuf:"varint,2,opt,name=anonymous,proto3" json:"anonymous,omitempty"`
 }
@@ -1450,6 +1457,7 @@ func (x *ParticipantCount) GetAnonymous() uint32 {
 
 // Participant represents a materialized participant entry in CallState.
 // - Non-empty user_id denotes a full record (replace stored entry).
+// - backstage always carries the current value on deltas.
 // - tracks == nil leaves tracks unchanged; empty TrackList clears all tracks.
 // - meta == nil leaves meta unchanged; empty ParticipantMeta clears the profile.
 type Participant struct {
@@ -1637,7 +1645,7 @@ type Track struct {
 	// renegotiation.
 	Encodings []*Encoding `protobuf:"bytes,5,rep,name=encodings,proto3" json:"encodings,omitempty"`
 	// SSRC media streams under this track (1 for audio or single-layer video;
-	// 1..3 for simulcast). All layers share the track's encodings table.
+	// typically 1..3 for simulcast). All layers share the track's encodings table.
 	Layers []*Layer `protobuf:"bytes,6,rep,name=layers,proto3" json:"layers,omitempty"`
 }
 
@@ -1721,8 +1729,9 @@ type Encoding struct {
 	sizeCache     protoimpl.SizeCache
 	unknownFields protoimpl.UnknownFields
 
-	Codec       CodecId `protobuf:"varint,1,opt,name=codec,proto3,enum=stream.video.sfu.qcs1.CodecId" json:"codec,omitempty"`
-	PayloadType uint32  `protobuf:"varint,2,opt,name=payload_type,json=payloadType,proto3" json:"payload_type,omitempty"`
+	Codec CodecId `protobuf:"varint,1,opt,name=codec,proto3,enum=stream.video.sfu.qcs1.CodecId" json:"codec,omitempty"`
+	// RTP payload type (0..127). 0 is valid for static CODEC_ID_PCMU.
+	PayloadType uint32 `protobuf:"varint,2,opt,name=payload_type,json=payloadType,proto3" json:"payload_type,omitempty"`
 	// Optional RFC 4588 RTX payload type associated with payload_type (0 = unused).
 	RtxPayloadType uint32 `protobuf:"varint,3,opt,name=rtx_payload_type,json=rtxPayloadType,proto3" json:"rtx_payload_type,omitempty"`
 	// Optional RFC 2198 RED payload type wrapping payload_type (0 = unused).
@@ -1831,6 +1840,7 @@ type Layer struct {
 	sizeCache     protoimpl.SizeCache
 	unknownFields protoimpl.UnknownFields
 
+	// Non-zero RTP SSRC for this layer (0 = unset/invalid).
 	Ssrc uint32 `protobuf:"fixed32,1,opt,name=ssrc,proto3" json:"ssrc,omitempty"`
 	// Optional RFC 4588 RTX SSRC for packet loss recovery (0 = unused).
 	RtxSsrc uint32 `protobuf:"fixed32,2,opt,name=rtx_ssrc,json=rtxSsrc,proto3" json:"rtx_ssrc,omitempty"`

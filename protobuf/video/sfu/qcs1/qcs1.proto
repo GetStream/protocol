@@ -8,12 +8,15 @@
 //   reliable channel when unavailable).
 //
 // Packet framing, RTCP, stats, keepalives, and congestion control belong to the
-// underlying transport layer. Signaling carries only track/encoding SSRC
-// bindings and materialized call state.
+// underlying transport layer. Signaling carries only track, encoding, and layer
+// SSRC bindings and materialized call state.
 //
 // ID convention:
 // - 0 is reserved as unset/invalid for participant_id, track_id, state_epoch,
-//   and gen. Valid values are always >= 1.
+//   gen, and Activity.seq. Valid values are always >= 1.
+// - participant_id must fit in 24 bits (1..16777215) because Activity.entries
+//   packs it in the upper 24 bits.
+// - state_ver may be 0 before the first call mutation.
 // - track_id uses one namespace end-to-end: client-assigned on uplink and
 //   unique within participant_id on downlink.
 
@@ -69,7 +72,7 @@ enum CodecId {
 
 // CloseCode determines client reconnect behavior with no redundant booleans:
 // - Terminal (move to closed): LEAVE, REPLACED, KICKED, CALL_ENDED, FORBIDDEN,
-//   E2EE_REQUIRED, STALE_GEN, INVALID.
+//   E2EE_REQUIRED, STALE_GEN, INVALID, UNSPECIFIED, and unknown future codes.
 // - Retry with backoff (keep resume token): DRAIN, CALL_FULL, UNAVAILABLE.
 // - Refresh token and cold Attach (Join): RESUME_EXPIRED, UNAUTHORIZED.
 enum CloseCode {
@@ -155,7 +158,7 @@ message Attach {
 
 // Attached acknowledges Attach with current session parameters and initial
 // Directives. CallState is omitted when client (state_epoch, state_ver) already
-// matches (state_epoch, state_ver) and the view class is unchanged.
+// matches the SFU's current state and the view class is unchanged.
 message Attached {
   string session_id = 1;
   // Short-lived stateless identity and call-membership proof (never caches
@@ -194,6 +197,9 @@ message PublishOptionList {
 //   forces a fresh snapshot; the client wipes its participant_id table and
 //   re-sends declarative Subscribe targets.
 // - chunk_index == 0 starts a new chunk sequence and discards any partial buffer.
+//   All chunks in one sequence share (state_epoch, state_ver, is_snapshot);
+//   participant_count and pins are sent on chunk_index == 0. Clients should
+//   bound buffered pending chunks.
 // - While a multi-chunk sequence streams (more_chunks = true), the SFU holds
 //   concurrent updates and flushes one coalesced delta after more_chunks = false.
 // - On truncated large calls (truncated = true), the window always contains
@@ -215,12 +221,14 @@ message CallState {
 }
 
 message ParticipantCount {
+  // Total participants including anonymous viewers.
   uint32 total = 1;
   uint32 anonymous = 2;
 }
 
 // Participant represents a materialized participant entry in CallState.
 // - Non-empty user_id denotes a full record (replace stored entry).
+// - backstage always carries the current value on deltas.
 // - tracks == nil leaves tracks unchanged; empty TrackList clears all tracks.
 // - meta == nil leaves meta unchanged; empty ParticipantMeta clears the profile.
 message Participant {
@@ -255,13 +263,14 @@ message Track {
   // renegotiation.
   repeated Encoding encodings = 5;
   // SSRC media streams under this track (1 for audio or single-layer video;
-  // 1..3 for simulcast). All layers share the track's encodings table.
+  // typically 1..3 for simulcast). All layers share the track's encodings table.
   repeated Layer layers = 6;
 }
 
 // Encoding maps an RTP payload type to a codec and its recovery payload types.
 message Encoding {
   CodecId codec = 1;
+  // RTP payload type (0..127). 0 is valid for static CODEC_ID_PCMU.
   uint32 payload_type = 2;
   // Optional RFC 4588 RTX payload type associated with payload_type (0 = unused).
   uint32 rtx_payload_type = 3;
@@ -279,6 +288,7 @@ message Encoding {
 // Layer describes one SSRC stream (or simulcast layer) under a Track.
 // Switching codecs reuses the same ssrc and rtx_ssrc.
 message Layer {
+  // Non-zero RTP SSRC for this layer (0 = unset/invalid).
   fixed32 ssrc = 1;
   // Optional RFC 4588 RTX SSRC for packet loss recovery (0 = unused).
   fixed32 rtx_ssrc = 2;
