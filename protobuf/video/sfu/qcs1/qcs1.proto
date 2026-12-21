@@ -3,7 +3,7 @@
 // fallback when UDP is blocked.
 //
 // Channel contract:
-// - One reliable, ordered channel for ClientMessage and ServerMessage.
+// - One reliable, ordered channel for SfuRequest and SfuEvent.
 // - One optional unreliable channel for Activity ticks (falls back to the
 //   reliable channel when unavailable).
 //
@@ -11,8 +11,8 @@
 // the underlying transport layer and are intentionally absent from this schema.
 //
 // ID convention:
-// - 0 is reserved as unset/invalid for peer_id, track_id, state_epoch, and gen.
-// - Valid values are always >= 1.
+// - 0 is reserved as unset/invalid for participant_id, track_id, state_epoch,
+//   and gen. Valid values are always >= 1.
 
 syntax = "proto3";
 
@@ -23,12 +23,36 @@ option go_package = "github.com/GetStream/protocol/protobuf/video/sfu/qcs1";
 option java_multiple_files = true;
 option java_outer_classname = "SfuQcs1V1";
 
-enum TrackKind {
-  TRACK_KIND_UNSPECIFIED = 0;
-  TRACK_KIND_AUDIO = 1;
-  TRACK_KIND_VIDEO = 2;
-  TRACK_KIND_SCREEN_SHARE = 3;
-  TRACK_KIND_SCREEN_SHARE_AUDIO = 4;
+// Strictly directional client-to-SFU envelope.
+// Future transport extensions can add an optional branch here without
+// changing core call signaling messages or state transitions.
+message SfuRequest {
+  oneof payload {
+    Attach attach = 1;
+    Publish publish = 2;
+    Subscribe subscribe = 3;
+    Close close = 4;
+  }
+}
+
+// Strictly directional SFU-to-client envelope.
+message SfuEvent {
+  oneof payload {
+    Attached attached = 1;
+    CallState call_state = 2;
+    Directives directives = 3;
+    Migrate migrate = 4;
+    Close close = 5;
+    Activity activity = 6;
+  }
+}
+
+enum TrackType {
+  TRACK_TYPE_UNSPECIFIED = 0;
+  TRACK_TYPE_AUDIO = 1;
+  TRACK_TYPE_VIDEO = 2;
+  TRACK_TYPE_SCREEN_SHARE = 3;
+  TRACK_TYPE_SCREEN_SHARE_AUDIO = 4;
 }
 
 enum CodecId {
@@ -42,12 +66,12 @@ enum CodecId {
   CODEC_ID_PCMA = 7;
 }
 
-enum Quality {
-  QUALITY_UNSPECIFIED = 0;
-  QUALITY_LOW = 1;
-  QUALITY_MID = 2;
-  QUALITY_HIGH = 3;
-  QUALITY_OFF = 4;
+enum VideoQuality {
+  VIDEO_QUALITY_UNSPECIFIED = 0;
+  VIDEO_QUALITY_LOW = 1;
+  VIDEO_QUALITY_MID = 2;
+  VIDEO_QUALITY_HIGH = 3;
+  VIDEO_QUALITY_OFF = 4;
 }
 
 enum CloseCode {
@@ -75,46 +99,22 @@ enum PublishOp {
   PUBLISH_OP_UNMUTE = 4;
 }
 
-enum RemoteMuteReason {
-  REMOTE_MUTE_REASON_UNSPECIFIED = 0;
-  REMOTE_MUTE_REASON_USER_MUTED = 1;
-  REMOTE_MUTE_REASON_PERMISSION_REVOKED = 2;
-  REMOTE_MUTE_REASON_MODERATION = 3;
-  REMOTE_MUTE_REASON_UNSUPPORTED_CODEC = 4;
+enum TrackUnpublishReason {
+  TRACK_UNPUBLISH_REASON_UNSPECIFIED = 0;
+  TRACK_UNPUBLISH_REASON_USER_MUTED = 1;
+  TRACK_UNPUBLISH_REASON_PERMISSION_REVOKED = 2;
+  TRACK_UNPUBLISH_REASON_MODERATION = 3;
+  TRACK_UNPUBLISH_REASON_UNSUPPORTED_CODEC = 4;
 }
 
-enum MigrateReason {
-  MIGRATE_REASON_UNSPECIFIED = 0;
-  MIGRATE_REASON_SHUTTING_DOWN = 1;
-  MIGRATE_REASON_REBALANCE = 2;
+enum GoAwayReason {
+  GO_AWAY_REASON_UNSPECIFIED = 0;
+  GO_AWAY_REASON_SHUTTING_DOWN = 1;
+  GO_AWAY_REASON_REBALANCE = 2;
 }
 
-// Strictly directional client-to-SFU envelope.
-// Future transport extensions can add an optional branch here without
-// changing core call signaling messages or state transitions.
-message ClientMessage {
-  oneof payload {
-    Attach attach = 1;
-    Publish publish = 2;
-    Subscribe subscribe = 3;
-    Close close = 4;
-  }
-}
-
-// Strictly directional SFU-to-client envelope.
-message ServerMessage {
-  oneof payload {
-    Attached attached = 1;
-    CallState call_state = 2;
-    Directives directives = 3;
-    Migrate migrate = 4;
-    Close close = 5;
-    Activity activity = 6;
-  }
-}
-
-// Optional client metadata sent only on cold join.
-message ClientInfo {
+// Optional client details sent only on cold join.
+message ClientDetails {
   string sdk = 1;
   string sdk_version = 2;
   string os = 3;
@@ -124,9 +124,9 @@ message ClientInfo {
 // Current publish permissions for the attached participant.
 // Presence in Directives indicates that permissions changed.
 message CallGrants {
-  bool audio = 1;
-  bool video = 2;
-  bool screen_share = 3;
+  bool can_publish_audio = 1;
+  bool can_publish_video = 2;
+  bool can_screenshare = 3;
 }
 
 // Attach performs cold join (resume empty), warm reconnect, transport fallback
@@ -137,11 +137,11 @@ message CallGrants {
 // freshly restarted or target SFU can recover publisher state in one flight.
 message Attach {
   // Cold join fields (used when resume is empty).
-  bytes jwt = 1;
+  bytes token = 1;
   string call_cid = 2;
   bytes setup_grant = 3;
   string unified_session_id = 4;
-  ClientInfo client_info = 5;
+  ClientDetails client_details = 5;
   // Warm resume / handover / migrate fields (used when resume is non-empty).
   bytes resume = 6;
   // Strictly higher on every reconnect, handover, or migration (>= 1).
@@ -167,7 +167,7 @@ message Attached {
   bytes resume = 2;
   uint32 resume_ttl_s = 3;
   uint32 gen = 4;
-  uint32 self_peer_id = 5;
+  uint32 self_participant_id = 5;
   fixed32 state_epoch = 6;
   uint32 state_ver = 7;
   bool state_in_sync = 8;
@@ -176,16 +176,16 @@ message Attached {
   repeated PublishOption publish_options = 11;
 }
 
-// CallState delivers paced snapshots (<= 4 KB per message, active peers first)
-// or coalesced deltas scoped to (state_epoch, state_ver).
+// CallState delivers paced snapshots (<= 4 KB per message, active participants
+// first) or coalesced deltas scoped to (state_epoch, state_ver).
 //
 // Ordering invariants:
 // - state_epoch changes on SFU restart or cross-SFU Migrate. Any epoch change
 //   forces a fresh snapshot regardless of state_ver; the client wipes its
-//   peer_id table and re-sends declarative Subscribe targets.
+//   participant_id table and re-sends declarative Subscribe targets.
 // - While a multi-chunk snapshot streams (more_chunks = true), the SFU holds
-//   concurrent changes in its dirty-peer coalescer and flushes one merged
-//   delta after more_chunks = false commits the snapshot.
+//   concurrent changes in its dirty-participant coalescer and flushes one
+//   merged delta after more_chunks = false commits the snapshot.
 // - A newer is_snapshot with a higher state_ver discards any partial buffer.
 message CallState {
   fixed32 state_epoch = 1;
@@ -193,23 +193,23 @@ message CallState {
   bool is_snapshot = 3;
   bool more_chunks = 4;
   // True when the participant list was bounded to the active window on a large
-  // call; counts.total and counts.anonymous still carry exact call totals.
+  // call; participant_count still carries exact call totals.
   bool truncated = 5;
-  CallCounts counts = 6;
-  // Online peer_ids ordered from highest to lowest pin priority.
-  repeated uint32 pins = 7;
-  repeated uint32 removed_peer_ids = 8;
-  repeated Participant participants = 9;
+  ParticipantCount participant_count = 6;
+  fixed32 started_at_s = 7;
+  // Online participant_ids ordered from highest to lowest pin priority.
+  repeated uint32 pins = 8;
+  repeated uint32 removed_participant_ids = 9;
+  repeated Participant participants = 10;
 }
 
-message CallCounts {
+message ParticipantCount {
   uint32 total = 1;
   uint32 anonymous = 2;
-  fixed32 started_at_s = 3;
 }
 
 message Participant {
-  uint32 peer_id = 1;
+  uint32 participant_id = 1;
   bool is_delta = 2;
   // On deltas: false leaves tracks unchanged; true replaces the participant's
   // full track list (an empty list means all tracks were unpublished).
@@ -228,8 +228,9 @@ message ParticipantMeta {
   string name = 1;
   string image = 2;
   repeated string roles = 3;
-  bytes custom_json = 4;
-  // Seconds elapsed since CallCounts.started_at_s.
+  // JSON-encoded custom user data.
+  bytes custom = 4;
+  // Seconds elapsed since CallState.started_at_s.
   uint32 joined_at_delta_s = 5;
 }
 
@@ -238,17 +239,19 @@ message ParticipantMeta {
 // call-unique on downlink (CallState/Subscribe/Directives).
 message Track {
   uint32 track_id = 1;
-  TrackKind kind = 2;
+  TrackType track_type = 2;
   uint32 source_epoch = 3;
   bool muted = 4;
   bool paused = 5;
   repeated Encoding encodings = 6;
 }
 
-// Encoding describes one media encoding under a Track.
+// Encoding describes one media encoding (or simulcast layer) under a Track.
+// ssrc and optional rtx_ssrc map wire packets back to this Track and
+// Participant.
 message Encoding {
   CodecId codec = 1;
-  uint32 pt = 2;
+  uint32 payload_type = 2;
   fixed32 ssrc = 3;
   bool inactive = 4;
   uint32 max_bitrate_kbps = 5;
@@ -259,18 +262,25 @@ message Encoding {
   uint32 width = 8;
   uint32 height = 9;
   uint32 fps = 10;
-  Quality quality = 11;
+  VideoQuality video_quality = 11;
+  // Optional RTX stream for packet loss recovery (0 when unused; 0 bytes on
+  // wire).
+  fixed32 rtx_ssrc = 12;
+  uint32 rtx_payload_type = 13;
 }
 
 // PublishOption conveys SFU publisher targets without transport-specific fields.
 message PublishOption {
-  TrackKind kind = 1;
+  TrackType track_type = 1;
   CodecId codec = 2;
   uint32 max_bitrate_kbps = 3;
   uint32 max_width = 4;
   uint32 max_height = 5;
   uint32 max_fps = 6;
   bool paused = 7;
+  // Simulcast layers the publisher should keep active (empty means all
+  // configured layers are active).
+  repeated VideoQuality active_video_qualities = 8;
 }
 
 // Publish updates one client-owned uplink track.
@@ -292,8 +302,8 @@ message Subscribe {
 message TrackSubscription {
   // Downlink SFU-assigned track_id (>= 1).
   uint32 track_id = 1;
-  // QUALITY_OFF pauses or stops delivery of this track.
-  Quality quality = 2;
+  // VIDEO_QUALITY_OFF pauses or stops delivery of this track.
+  VideoQuality video_quality = 2;
   uint32 width = 3;
   uint32 height = 4;
 }
@@ -309,7 +319,7 @@ message Directives {
 
 message RemoteMute {
   uint32 track_id = 1;
-  RemoteMuteReason reason = 2;
+  TrackUnpublishReason reason = 2;
 }
 
 message InboundTrackState {
@@ -326,11 +336,11 @@ message Migrate {
   string url = 1;
   bytes resume = 2;
   uint32 deadline_ms = 3;
-  MigrateReason reason = 4;
+  GoAwayReason reason = 4;
 }
 
 // Close deterministically terminates the current connection.
-// Only retryable triggers backoff retry; need_fresh_token refreshes the JWT
+// Only retryable triggers backoff retry; need_fresh_token refreshes the token
 // and starts a cold Attach; all other codes move straight to closed state.
 message Close {
   CloseCode code = 1;
@@ -338,12 +348,14 @@ message Close {
   bool need_fresh_token = 3;
 }
 
-// Activity carries ephemeral, drop-oldest speaking updates for active peers.
-// Newer ticks overwrite older unsent ticks and must never block media.
+// Activity carries ephemeral, drop-oldest speaking updates for active
+// participants. Newer ticks overwrite older unsent ticks and must never block
+// media.
 message Activity {
   // 0 indicates no current dominant speaker.
-  uint32 dominant_peer_id = 1;
-  // Each entry packs: (peer_id << 8) | (quality_2b << 6) | (speaking << 5) |
-  // level_5b, where quality is 0..3 and level is 0..31.
+  uint32 dominant_participant_id = 1;
+  // Each entry packs: (participant_id << 8) | (connection_quality_2b << 6) |
+  // (is_speaking << 5) | audio_level_5b, where connection_quality is 0..3 and
+  // audio_level is 0..31.
   repeated uint32 entries = 2;
 }

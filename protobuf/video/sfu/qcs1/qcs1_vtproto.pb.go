@@ -19,7 +19,7 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
-func (m *ClientMessage) MarshalVT() (dAtA []byte, err error) {
+func (m *SfuRequest) MarshalVT() (dAtA []byte, err error) {
 	if m == nil {
 		return nil, nil
 	}
@@ -32,12 +32,12 @@ func (m *ClientMessage) MarshalVT() (dAtA []byte, err error) {
 	return dAtA[:n], nil
 }
 
-func (m *ClientMessage) MarshalToVT(dAtA []byte) (int, error) {
+func (m *SfuRequest) MarshalToVT(dAtA []byte) (int, error) {
 	size := m.SizeVT()
 	return m.MarshalToSizedBufferVT(dAtA[:size])
 }
 
-func (m *ClientMessage) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
+func (m *SfuRequest) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
 	if m == nil {
 		return 0, nil
 	}
@@ -64,12 +64,12 @@ func (m *ClientMessage) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
 	return len(dAtA) - i, nil
 }
 
-func (m *ClientMessage_Attach) MarshalToVT(dAtA []byte) (int, error) {
+func (m *SfuRequest_Attach) MarshalToVT(dAtA []byte) (int, error) {
 	size := m.SizeVT()
 	return m.MarshalToSizedBufferVT(dAtA[:size])
 }
 
-func (m *ClientMessage_Attach) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
+func (m *SfuRequest_Attach) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
 	i := len(dAtA)
 	if m.Attach != nil {
 		size, err := m.Attach.MarshalToSizedBufferVT(dAtA[:i])
@@ -83,12 +83,12 @@ func (m *ClientMessage_Attach) MarshalToSizedBufferVT(dAtA []byte) (int, error) 
 	}
 	return len(dAtA) - i, nil
 }
-func (m *ClientMessage_Publish) MarshalToVT(dAtA []byte) (int, error) {
+func (m *SfuRequest_Publish) MarshalToVT(dAtA []byte) (int, error) {
 	size := m.SizeVT()
 	return m.MarshalToSizedBufferVT(dAtA[:size])
 }
 
-func (m *ClientMessage_Publish) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
+func (m *SfuRequest_Publish) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
 	i := len(dAtA)
 	if m.Publish != nil {
 		size, err := m.Publish.MarshalToSizedBufferVT(dAtA[:i])
@@ -102,12 +102,12 @@ func (m *ClientMessage_Publish) MarshalToSizedBufferVT(dAtA []byte) (int, error)
 	}
 	return len(dAtA) - i, nil
 }
-func (m *ClientMessage_Subscribe) MarshalToVT(dAtA []byte) (int, error) {
+func (m *SfuRequest_Subscribe) MarshalToVT(dAtA []byte) (int, error) {
 	size := m.SizeVT()
 	return m.MarshalToSizedBufferVT(dAtA[:size])
 }
 
-func (m *ClientMessage_Subscribe) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
+func (m *SfuRequest_Subscribe) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
 	i := len(dAtA)
 	if m.Subscribe != nil {
 		size, err := m.Subscribe.MarshalToSizedBufferVT(dAtA[:i])
@@ -121,12 +121,12 @@ func (m *ClientMessage_Subscribe) MarshalToSizedBufferVT(dAtA []byte) (int, erro
 	}
 	return len(dAtA) - i, nil
 }
-func (m *ClientMessage_Close) MarshalToVT(dAtA []byte) (int, error) {
+func (m *SfuRequest_Close) MarshalToVT(dAtA []byte) (int, error) {
 	size := m.SizeVT()
 	return m.MarshalToSizedBufferVT(dAtA[:size])
 }
 
-func (m *ClientMessage_Close) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
+func (m *SfuRequest_Close) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
 	i := len(dAtA)
 	if m.Close != nil {
 		size, err := m.Close.MarshalToSizedBufferVT(dAtA[:i])
@@ -140,7 +140,7 @@ func (m *ClientMessage_Close) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
 	}
 	return len(dAtA) - i, nil
 }
-func (m *ServerMessage) MarshalVT() (dAtA []byte, err error) {
+func (m *SfuEvent) MarshalVT() (dAtA []byte, err error) {
 	if m == nil {
 		return nil, nil
 	}
@@ -153,12 +153,12 @@ func (m *ServerMessage) MarshalVT() (dAtA []byte, err error) {
 	return dAtA[:n], nil
 }
 
-func (m *ServerMessage) MarshalToVT(dAtA []byte) (int, error) {
+func (m *SfuEvent) MarshalToVT(dAtA []byte) (int, error) {
 	size := m.SizeVT()
 	return m.MarshalToSizedBufferVT(dAtA[:size])
 }
 
-func (m *ServerMessage) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
+func (m *SfuEvent) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
 	if m == nil {
 		return 0, nil
 	}
@@ -185,12 +185,12 @@ func (m *ServerMessage) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
 	return len(dAtA) - i, nil
 }
 
-func (m *ServerMessage_Attached) MarshalToVT(dAtA []byte) (int, error) {
+func (m *SfuEvent_Attached) MarshalToVT(dAtA []byte) (int, error) {
 	size := m.SizeVT()
 	return m.MarshalToSizedBufferVT(dAtA[:size])
 }
 
-func (m *ServerMessage_Attached) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
+func (m *SfuEvent_Attached) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
 	i := len(dAtA)
 	if m.Attached != nil {
 		size, err := m.Attached.MarshalToSizedBufferVT(dAtA[:i])
@@ -204,12 +204,12 @@ func (m *ServerMessage_Attached) MarshalToSizedBufferVT(dAtA []byte) (int, error
 	}
 	return len(dAtA) - i, nil
 }
-func (m *ServerMessage_CallState) MarshalToVT(dAtA []byte) (int, error) {
+func (m *SfuEvent_CallState) MarshalToVT(dAtA []byte) (int, error) {
 	size := m.SizeVT()
 	return m.MarshalToSizedBufferVT(dAtA[:size])
 }
 
-func (m *ServerMessage_CallState) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
+func (m *SfuEvent_CallState) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
 	i := len(dAtA)
 	if m.CallState != nil {
 		size, err := m.CallState.MarshalToSizedBufferVT(dAtA[:i])
@@ -223,12 +223,12 @@ func (m *ServerMessage_CallState) MarshalToSizedBufferVT(dAtA []byte) (int, erro
 	}
 	return len(dAtA) - i, nil
 }
-func (m *ServerMessage_Directives) MarshalToVT(dAtA []byte) (int, error) {
+func (m *SfuEvent_Directives) MarshalToVT(dAtA []byte) (int, error) {
 	size := m.SizeVT()
 	return m.MarshalToSizedBufferVT(dAtA[:size])
 }
 
-func (m *ServerMessage_Directives) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
+func (m *SfuEvent_Directives) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
 	i := len(dAtA)
 	if m.Directives != nil {
 		size, err := m.Directives.MarshalToSizedBufferVT(dAtA[:i])
@@ -242,12 +242,12 @@ func (m *ServerMessage_Directives) MarshalToSizedBufferVT(dAtA []byte) (int, err
 	}
 	return len(dAtA) - i, nil
 }
-func (m *ServerMessage_Migrate) MarshalToVT(dAtA []byte) (int, error) {
+func (m *SfuEvent_Migrate) MarshalToVT(dAtA []byte) (int, error) {
 	size := m.SizeVT()
 	return m.MarshalToSizedBufferVT(dAtA[:size])
 }
 
-func (m *ServerMessage_Migrate) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
+func (m *SfuEvent_Migrate) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
 	i := len(dAtA)
 	if m.Migrate != nil {
 		size, err := m.Migrate.MarshalToSizedBufferVT(dAtA[:i])
@@ -261,12 +261,12 @@ func (m *ServerMessage_Migrate) MarshalToSizedBufferVT(dAtA []byte) (int, error)
 	}
 	return len(dAtA) - i, nil
 }
-func (m *ServerMessage_Close) MarshalToVT(dAtA []byte) (int, error) {
+func (m *SfuEvent_Close) MarshalToVT(dAtA []byte) (int, error) {
 	size := m.SizeVT()
 	return m.MarshalToSizedBufferVT(dAtA[:size])
 }
 
-func (m *ServerMessage_Close) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
+func (m *SfuEvent_Close) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
 	i := len(dAtA)
 	if m.Close != nil {
 		size, err := m.Close.MarshalToSizedBufferVT(dAtA[:i])
@@ -280,12 +280,12 @@ func (m *ServerMessage_Close) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
 	}
 	return len(dAtA) - i, nil
 }
-func (m *ServerMessage_Activity) MarshalToVT(dAtA []byte) (int, error) {
+func (m *SfuEvent_Activity) MarshalToVT(dAtA []byte) (int, error) {
 	size := m.SizeVT()
 	return m.MarshalToSizedBufferVT(dAtA[:size])
 }
 
-func (m *ServerMessage_Activity) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
+func (m *SfuEvent_Activity) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
 	i := len(dAtA)
 	if m.Activity != nil {
 		size, err := m.Activity.MarshalToSizedBufferVT(dAtA[:i])
@@ -299,7 +299,7 @@ func (m *ServerMessage_Activity) MarshalToSizedBufferVT(dAtA []byte) (int, error
 	}
 	return len(dAtA) - i, nil
 }
-func (m *ClientInfo) MarshalVT() (dAtA []byte, err error) {
+func (m *ClientDetails) MarshalVT() (dAtA []byte, err error) {
 	if m == nil {
 		return nil, nil
 	}
@@ -312,12 +312,12 @@ func (m *ClientInfo) MarshalVT() (dAtA []byte, err error) {
 	return dAtA[:n], nil
 }
 
-func (m *ClientInfo) MarshalToVT(dAtA []byte) (int, error) {
+func (m *ClientDetails) MarshalToVT(dAtA []byte) (int, error) {
 	size := m.SizeVT()
 	return m.MarshalToSizedBufferVT(dAtA[:size])
 }
 
-func (m *ClientInfo) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
+func (m *ClientDetails) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
 	if m == nil {
 		return 0, nil
 	}
@@ -390,9 +390,9 @@ func (m *CallGrants) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
 		i -= len(m.unknownFields)
 		copy(dAtA[i:], m.unknownFields)
 	}
-	if m.ScreenShare {
+	if m.CanScreenshare {
 		i--
-		if m.ScreenShare {
+		if m.CanScreenshare {
 			dAtA[i] = 1
 		} else {
 			dAtA[i] = 0
@@ -400,9 +400,9 @@ func (m *CallGrants) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
 		i--
 		dAtA[i] = 0x18
 	}
-	if m.Video {
+	if m.CanPublishVideo {
 		i--
-		if m.Video {
+		if m.CanPublishVideo {
 			dAtA[i] = 1
 		} else {
 			dAtA[i] = 0
@@ -410,9 +410,9 @@ func (m *CallGrants) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
 		i--
 		dAtA[i] = 0x10
 	}
-	if m.Audio {
+	if m.CanPublishAudio {
 		i--
-		if m.Audio {
+		if m.CanPublishAudio {
 			dAtA[i] = 1
 		} else {
 			dAtA[i] = 0
@@ -529,8 +529,8 @@ func (m *Attach) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
 		i--
 		dAtA[i] = 0x32
 	}
-	if m.ClientInfo != nil {
-		size, err := m.ClientInfo.MarshalToSizedBufferVT(dAtA[:i])
+	if m.ClientDetails != nil {
+		size, err := m.ClientDetails.MarshalToSizedBufferVT(dAtA[:i])
 		if err != nil {
 			return 0, err
 		}
@@ -560,10 +560,10 @@ func (m *Attach) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
 		i--
 		dAtA[i] = 0x12
 	}
-	if len(m.Jwt) > 0 {
-		i -= len(m.Jwt)
-		copy(dAtA[i:], m.Jwt)
-		i = encodeVarint(dAtA, i, uint64(len(m.Jwt)))
+	if len(m.Token) > 0 {
+		i -= len(m.Token)
+		copy(dAtA[i:], m.Token)
+		i = encodeVarint(dAtA, i, uint64(len(m.Token)))
 		i--
 		dAtA[i] = 0xa
 	}
@@ -653,8 +653,8 @@ func (m *Attached) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
 		i--
 		dAtA[i] = 0x35
 	}
-	if m.SelfPeerId != 0 {
-		i = encodeVarint(dAtA, i, uint64(m.SelfPeerId))
+	if m.SelfParticipantId != 0 {
+		i = encodeVarint(dAtA, i, uint64(m.SelfParticipantId))
 		i--
 		dAtA[i] = 0x28
 	}
@@ -724,17 +724,17 @@ func (m *CallState) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
 			i -= size
 			i = encodeVarint(dAtA, i, uint64(size))
 			i--
-			dAtA[i] = 0x4a
+			dAtA[i] = 0x52
 		}
 	}
-	if len(m.RemovedPeerIds) > 0 {
+	if len(m.RemovedParticipantIds) > 0 {
 		var pksize2 int
-		for _, num := range m.RemovedPeerIds {
+		for _, num := range m.RemovedParticipantIds {
 			pksize2 += sov(uint64(num))
 		}
 		i -= pksize2
 		j1 := i
-		for _, num := range m.RemovedPeerIds {
+		for _, num := range m.RemovedParticipantIds {
 			for num >= 1<<7 {
 				dAtA[j1] = uint8(uint64(num)&0x7f | 0x80)
 				num >>= 7
@@ -745,7 +745,7 @@ func (m *CallState) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
 		}
 		i = encodeVarint(dAtA, i, uint64(pksize2))
 		i--
-		dAtA[i] = 0x42
+		dAtA[i] = 0x4a
 	}
 	if len(m.Pins) > 0 {
 		var pksize4 int
@@ -765,10 +765,16 @@ func (m *CallState) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
 		}
 		i = encodeVarint(dAtA, i, uint64(pksize4))
 		i--
-		dAtA[i] = 0x3a
+		dAtA[i] = 0x42
 	}
-	if m.Counts != nil {
-		size, err := m.Counts.MarshalToSizedBufferVT(dAtA[:i])
+	if m.StartedAtS != 0 {
+		i -= 4
+		binary.LittleEndian.PutUint32(dAtA[i:], uint32(m.StartedAtS))
+		i--
+		dAtA[i] = 0x3d
+	}
+	if m.ParticipantCount != nil {
+		size, err := m.ParticipantCount.MarshalToSizedBufferVT(dAtA[:i])
 		if err != nil {
 			return 0, err
 		}
@@ -821,7 +827,7 @@ func (m *CallState) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
 	return len(dAtA) - i, nil
 }
 
-func (m *CallCounts) MarshalVT() (dAtA []byte, err error) {
+func (m *ParticipantCount) MarshalVT() (dAtA []byte, err error) {
 	if m == nil {
 		return nil, nil
 	}
@@ -834,12 +840,12 @@ func (m *CallCounts) MarshalVT() (dAtA []byte, err error) {
 	return dAtA[:n], nil
 }
 
-func (m *CallCounts) MarshalToVT(dAtA []byte) (int, error) {
+func (m *ParticipantCount) MarshalToVT(dAtA []byte) (int, error) {
 	size := m.SizeVT()
 	return m.MarshalToSizedBufferVT(dAtA[:size])
 }
 
-func (m *CallCounts) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
+func (m *ParticipantCount) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
 	if m == nil {
 		return 0, nil
 	}
@@ -850,12 +856,6 @@ func (m *CallCounts) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
 	if m.unknownFields != nil {
 		i -= len(m.unknownFields)
 		copy(dAtA[i:], m.unknownFields)
-	}
-	if m.StartedAtS != 0 {
-		i -= 4
-		binary.LittleEndian.PutUint32(dAtA[i:], uint32(m.StartedAtS))
-		i--
-		dAtA[i] = 0x1d
 	}
 	if m.Anonymous != 0 {
 		i = encodeVarint(dAtA, i, uint64(m.Anonymous))
@@ -966,8 +966,8 @@ func (m *Participant) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
 		i--
 		dAtA[i] = 0x10
 	}
-	if m.PeerId != 0 {
-		i = encodeVarint(dAtA, i, uint64(m.PeerId))
+	if m.ParticipantId != 0 {
+		i = encodeVarint(dAtA, i, uint64(m.ParticipantId))
 		i--
 		dAtA[i] = 0x8
 	}
@@ -1009,10 +1009,10 @@ func (m *ParticipantMeta) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
 		i--
 		dAtA[i] = 0x28
 	}
-	if len(m.CustomJson) > 0 {
-		i -= len(m.CustomJson)
-		copy(dAtA[i:], m.CustomJson)
-		i = encodeVarint(dAtA, i, uint64(len(m.CustomJson)))
+	if len(m.Custom) > 0 {
+		i -= len(m.Custom)
+		copy(dAtA[i:], m.Custom)
+		i = encodeVarint(dAtA, i, uint64(len(m.Custom)))
 		i--
 		dAtA[i] = 0x22
 	}
@@ -1109,8 +1109,8 @@ func (m *Track) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
 		i--
 		dAtA[i] = 0x18
 	}
-	if m.Kind != 0 {
-		i = encodeVarint(dAtA, i, uint64(m.Kind))
+	if m.TrackType != 0 {
+		i = encodeVarint(dAtA, i, uint64(m.TrackType))
 		i--
 		dAtA[i] = 0x10
 	}
@@ -1152,8 +1152,19 @@ func (m *Encoding) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
 		i -= len(m.unknownFields)
 		copy(dAtA[i:], m.unknownFields)
 	}
-	if m.Quality != 0 {
-		i = encodeVarint(dAtA, i, uint64(m.Quality))
+	if m.RtxPayloadType != 0 {
+		i = encodeVarint(dAtA, i, uint64(m.RtxPayloadType))
+		i--
+		dAtA[i] = 0x68
+	}
+	if m.RtxSsrc != 0 {
+		i -= 4
+		binary.LittleEndian.PutUint32(dAtA[i:], uint32(m.RtxSsrc))
+		i--
+		dAtA[i] = 0x65
+	}
+	if m.VideoQuality != 0 {
+		i = encodeVarint(dAtA, i, uint64(m.VideoQuality))
 		i--
 		dAtA[i] = 0x58
 	}
@@ -1208,8 +1219,8 @@ func (m *Encoding) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
 		i--
 		dAtA[i] = 0x1d
 	}
-	if m.Pt != 0 {
-		i = encodeVarint(dAtA, i, uint64(m.Pt))
+	if m.PayloadType != 0 {
+		i = encodeVarint(dAtA, i, uint64(m.PayloadType))
 		i--
 		dAtA[i] = 0x10
 	}
@@ -1251,6 +1262,27 @@ func (m *PublishOption) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
 		i -= len(m.unknownFields)
 		copy(dAtA[i:], m.unknownFields)
 	}
+	if len(m.ActiveVideoQualities) > 0 {
+		var pksize2 int
+		for _, num := range m.ActiveVideoQualities {
+			pksize2 += sov(uint64(num))
+		}
+		i -= pksize2
+		j1 := i
+		for _, num1 := range m.ActiveVideoQualities {
+			num := uint64(num1)
+			for num >= 1<<7 {
+				dAtA[j1] = uint8(uint64(num)&0x7f | 0x80)
+				num >>= 7
+				j1++
+			}
+			dAtA[j1] = uint8(num)
+			j1++
+		}
+		i = encodeVarint(dAtA, i, uint64(pksize2))
+		i--
+		dAtA[i] = 0x42
+	}
 	if m.Paused {
 		i--
 		if m.Paused {
@@ -1286,8 +1318,8 @@ func (m *PublishOption) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
 		i--
 		dAtA[i] = 0x10
 	}
-	if m.Kind != 0 {
-		i = encodeVarint(dAtA, i, uint64(m.Kind))
+	if m.TrackType != 0 {
+		i = encodeVarint(dAtA, i, uint64(m.TrackType))
 		i--
 		dAtA[i] = 0x8
 	}
@@ -1432,8 +1464,8 @@ func (m *TrackSubscription) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
 		i--
 		dAtA[i] = 0x18
 	}
-	if m.Quality != 0 {
-		i = encodeVarint(dAtA, i, uint64(m.Quality))
+	if m.VideoQuality != 0 {
+		i = encodeVarint(dAtA, i, uint64(m.VideoQuality))
 		i--
 		dAtA[i] = 0x10
 	}
@@ -1780,8 +1812,8 @@ func (m *Activity) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
 		i--
 		dAtA[i] = 0x12
 	}
-	if m.DominantPeerId != 0 {
-		i = encodeVarint(dAtA, i, uint64(m.DominantPeerId))
+	if m.DominantParticipantId != 0 {
+		i = encodeVarint(dAtA, i, uint64(m.DominantParticipantId))
 		i--
 		dAtA[i] = 0x8
 	}
@@ -1799,7 +1831,7 @@ func encodeVarint(dAtA []byte, offset int, v uint64) int {
 	dAtA[offset] = uint8(v)
 	return base
 }
-func (m *ClientMessage) SizeVT() (n int) {
+func (m *SfuRequest) SizeVT() (n int) {
 	if m == nil {
 		return 0
 	}
@@ -1814,7 +1846,7 @@ func (m *ClientMessage) SizeVT() (n int) {
 	return n
 }
 
-func (m *ClientMessage_Attach) SizeVT() (n int) {
+func (m *SfuRequest_Attach) SizeVT() (n int) {
 	if m == nil {
 		return 0
 	}
@@ -1826,7 +1858,7 @@ func (m *ClientMessage_Attach) SizeVT() (n int) {
 	}
 	return n
 }
-func (m *ClientMessage_Publish) SizeVT() (n int) {
+func (m *SfuRequest_Publish) SizeVT() (n int) {
 	if m == nil {
 		return 0
 	}
@@ -1838,7 +1870,7 @@ func (m *ClientMessage_Publish) SizeVT() (n int) {
 	}
 	return n
 }
-func (m *ClientMessage_Subscribe) SizeVT() (n int) {
+func (m *SfuRequest_Subscribe) SizeVT() (n int) {
 	if m == nil {
 		return 0
 	}
@@ -1850,7 +1882,7 @@ func (m *ClientMessage_Subscribe) SizeVT() (n int) {
 	}
 	return n
 }
-func (m *ClientMessage_Close) SizeVT() (n int) {
+func (m *SfuRequest_Close) SizeVT() (n int) {
 	if m == nil {
 		return 0
 	}
@@ -1862,7 +1894,7 @@ func (m *ClientMessage_Close) SizeVT() (n int) {
 	}
 	return n
 }
-func (m *ServerMessage) SizeVT() (n int) {
+func (m *SfuEvent) SizeVT() (n int) {
 	if m == nil {
 		return 0
 	}
@@ -1877,7 +1909,7 @@ func (m *ServerMessage) SizeVT() (n int) {
 	return n
 }
 
-func (m *ServerMessage_Attached) SizeVT() (n int) {
+func (m *SfuEvent_Attached) SizeVT() (n int) {
 	if m == nil {
 		return 0
 	}
@@ -1889,7 +1921,7 @@ func (m *ServerMessage_Attached) SizeVT() (n int) {
 	}
 	return n
 }
-func (m *ServerMessage_CallState) SizeVT() (n int) {
+func (m *SfuEvent_CallState) SizeVT() (n int) {
 	if m == nil {
 		return 0
 	}
@@ -1901,7 +1933,7 @@ func (m *ServerMessage_CallState) SizeVT() (n int) {
 	}
 	return n
 }
-func (m *ServerMessage_Directives) SizeVT() (n int) {
+func (m *SfuEvent_Directives) SizeVT() (n int) {
 	if m == nil {
 		return 0
 	}
@@ -1913,7 +1945,7 @@ func (m *ServerMessage_Directives) SizeVT() (n int) {
 	}
 	return n
 }
-func (m *ServerMessage_Migrate) SizeVT() (n int) {
+func (m *SfuEvent_Migrate) SizeVT() (n int) {
 	if m == nil {
 		return 0
 	}
@@ -1925,7 +1957,7 @@ func (m *ServerMessage_Migrate) SizeVT() (n int) {
 	}
 	return n
 }
-func (m *ServerMessage_Close) SizeVT() (n int) {
+func (m *SfuEvent_Close) SizeVT() (n int) {
 	if m == nil {
 		return 0
 	}
@@ -1937,7 +1969,7 @@ func (m *ServerMessage_Close) SizeVT() (n int) {
 	}
 	return n
 }
-func (m *ServerMessage_Activity) SizeVT() (n int) {
+func (m *SfuEvent_Activity) SizeVT() (n int) {
 	if m == nil {
 		return 0
 	}
@@ -1949,7 +1981,7 @@ func (m *ServerMessage_Activity) SizeVT() (n int) {
 	}
 	return n
 }
-func (m *ClientInfo) SizeVT() (n int) {
+func (m *ClientDetails) SizeVT() (n int) {
 	if m == nil {
 		return 0
 	}
@@ -1983,13 +2015,13 @@ func (m *CallGrants) SizeVT() (n int) {
 	}
 	var l int
 	_ = l
-	if m.Audio {
+	if m.CanPublishAudio {
 		n += 2
 	}
-	if m.Video {
+	if m.CanPublishVideo {
 		n += 2
 	}
-	if m.ScreenShare {
+	if m.CanScreenshare {
 		n += 2
 	}
 	if m.unknownFields != nil {
@@ -2004,7 +2036,7 @@ func (m *Attach) SizeVT() (n int) {
 	}
 	var l int
 	_ = l
-	l = len(m.Jwt)
+	l = len(m.Token)
 	if l > 0 {
 		n += 1 + l + sov(uint64(l))
 	}
@@ -2020,8 +2052,8 @@ func (m *Attach) SizeVT() (n int) {
 	if l > 0 {
 		n += 1 + l + sov(uint64(l))
 	}
-	if m.ClientInfo != nil {
-		l = m.ClientInfo.SizeVT()
+	if m.ClientDetails != nil {
+		l = m.ClientDetails.SizeVT()
 		n += 1 + l + sov(uint64(l))
 	}
 	l = len(m.Resume)
@@ -2082,8 +2114,8 @@ func (m *Attached) SizeVT() (n int) {
 	if m.Gen != 0 {
 		n += 1 + sov(uint64(m.Gen))
 	}
-	if m.SelfPeerId != 0 {
-		n += 1 + sov(uint64(m.SelfPeerId))
+	if m.SelfParticipantId != 0 {
+		n += 1 + sov(uint64(m.SelfParticipantId))
 	}
 	if m.StateEpoch != 0 {
 		n += 5
@@ -2134,9 +2166,12 @@ func (m *CallState) SizeVT() (n int) {
 	if m.Truncated {
 		n += 2
 	}
-	if m.Counts != nil {
-		l = m.Counts.SizeVT()
+	if m.ParticipantCount != nil {
+		l = m.ParticipantCount.SizeVT()
 		n += 1 + l + sov(uint64(l))
+	}
+	if m.StartedAtS != 0 {
+		n += 5
 	}
 	if len(m.Pins) > 0 {
 		l = 0
@@ -2145,9 +2180,9 @@ func (m *CallState) SizeVT() (n int) {
 		}
 		n += 1 + sov(uint64(l)) + l
 	}
-	if len(m.RemovedPeerIds) > 0 {
+	if len(m.RemovedParticipantIds) > 0 {
 		l = 0
-		for _, e := range m.RemovedPeerIds {
+		for _, e := range m.RemovedParticipantIds {
 			l += sov(uint64(e))
 		}
 		n += 1 + sov(uint64(l)) + l
@@ -2164,7 +2199,7 @@ func (m *CallState) SizeVT() (n int) {
 	return n
 }
 
-func (m *CallCounts) SizeVT() (n int) {
+func (m *ParticipantCount) SizeVT() (n int) {
 	if m == nil {
 		return 0
 	}
@@ -2175,9 +2210,6 @@ func (m *CallCounts) SizeVT() (n int) {
 	}
 	if m.Anonymous != 0 {
 		n += 1 + sov(uint64(m.Anonymous))
-	}
-	if m.StartedAtS != 0 {
-		n += 5
 	}
 	if m.unknownFields != nil {
 		n += len(m.unknownFields)
@@ -2191,8 +2223,8 @@ func (m *Participant) SizeVT() (n int) {
 	}
 	var l int
 	_ = l
-	if m.PeerId != 0 {
-		n += 1 + sov(uint64(m.PeerId))
+	if m.ParticipantId != 0 {
+		n += 1 + sov(uint64(m.ParticipantId))
 	}
 	if m.IsDelta {
 		n += 2
@@ -2247,7 +2279,7 @@ func (m *ParticipantMeta) SizeVT() (n int) {
 			n += 1 + l + sov(uint64(l))
 		}
 	}
-	l = len(m.CustomJson)
+	l = len(m.Custom)
 	if l > 0 {
 		n += 1 + l + sov(uint64(l))
 	}
@@ -2269,8 +2301,8 @@ func (m *Track) SizeVT() (n int) {
 	if m.TrackId != 0 {
 		n += 1 + sov(uint64(m.TrackId))
 	}
-	if m.Kind != 0 {
-		n += 1 + sov(uint64(m.Kind))
+	if m.TrackType != 0 {
+		n += 1 + sov(uint64(m.TrackType))
 	}
 	if m.SourceEpoch != 0 {
 		n += 1 + sov(uint64(m.SourceEpoch))
@@ -2302,8 +2334,8 @@ func (m *Encoding) SizeVT() (n int) {
 	if m.Codec != 0 {
 		n += 1 + sov(uint64(m.Codec))
 	}
-	if m.Pt != 0 {
-		n += 1 + sov(uint64(m.Pt))
+	if m.PayloadType != 0 {
+		n += 1 + sov(uint64(m.PayloadType))
 	}
 	if m.Ssrc != 0 {
 		n += 5
@@ -2329,8 +2361,14 @@ func (m *Encoding) SizeVT() (n int) {
 	if m.Fps != 0 {
 		n += 1 + sov(uint64(m.Fps))
 	}
-	if m.Quality != 0 {
-		n += 1 + sov(uint64(m.Quality))
+	if m.VideoQuality != 0 {
+		n += 1 + sov(uint64(m.VideoQuality))
+	}
+	if m.RtxSsrc != 0 {
+		n += 5
+	}
+	if m.RtxPayloadType != 0 {
+		n += 1 + sov(uint64(m.RtxPayloadType))
 	}
 	if m.unknownFields != nil {
 		n += len(m.unknownFields)
@@ -2344,8 +2382,8 @@ func (m *PublishOption) SizeVT() (n int) {
 	}
 	var l int
 	_ = l
-	if m.Kind != 0 {
-		n += 1 + sov(uint64(m.Kind))
+	if m.TrackType != 0 {
+		n += 1 + sov(uint64(m.TrackType))
 	}
 	if m.Codec != 0 {
 		n += 1 + sov(uint64(m.Codec))
@@ -2364,6 +2402,13 @@ func (m *PublishOption) SizeVT() (n int) {
 	}
 	if m.Paused {
 		n += 2
+	}
+	if len(m.ActiveVideoQualities) > 0 {
+		l = 0
+		for _, e := range m.ActiveVideoQualities {
+			l += sov(uint64(e))
+		}
+		n += 1 + sov(uint64(l)) + l
 	}
 	if m.unknownFields != nil {
 		n += len(m.unknownFields)
@@ -2420,8 +2465,8 @@ func (m *TrackSubscription) SizeVT() (n int) {
 	if m.TrackId != 0 {
 		n += 1 + sov(uint64(m.TrackId))
 	}
-	if m.Quality != 0 {
-		n += 1 + sov(uint64(m.Quality))
+	if m.VideoQuality != 0 {
+		n += 1 + sov(uint64(m.VideoQuality))
 	}
 	if m.Width != 0 {
 		n += 1 + sov(uint64(m.Width))
@@ -2558,8 +2603,8 @@ func (m *Activity) SizeVT() (n int) {
 	}
 	var l int
 	_ = l
-	if m.DominantPeerId != 0 {
-		n += 1 + sov(uint64(m.DominantPeerId))
+	if m.DominantParticipantId != 0 {
+		n += 1 + sov(uint64(m.DominantParticipantId))
 	}
 	if len(m.Entries) > 0 {
 		l = 0
@@ -2580,7 +2625,7 @@ func sov(x uint64) (n int) {
 func soz(x uint64) (n int) {
 	return sov(uint64((x << 1) ^ uint64((int64(x) >> 63))))
 }
-func (m *ClientMessage) UnmarshalVT(dAtA []byte) error {
+func (m *SfuRequest) UnmarshalVT(dAtA []byte) error {
 	l := len(dAtA)
 	iNdEx := 0
 	for iNdEx < l {
@@ -2603,10 +2648,10 @@ func (m *ClientMessage) UnmarshalVT(dAtA []byte) error {
 		fieldNum := int32(wire >> 3)
 		wireType := int(wire & 0x7)
 		if wireType == 4 {
-			return fmt.Errorf("proto: ClientMessage: wiretype end group for non-group")
+			return fmt.Errorf("proto: SfuRequest: wiretype end group for non-group")
 		}
 		if fieldNum <= 0 {
-			return fmt.Errorf("proto: ClientMessage: illegal tag %d (wire type %d)", fieldNum, wire)
+			return fmt.Errorf("proto: SfuRequest: illegal tag %d (wire type %d)", fieldNum, wire)
 		}
 		switch fieldNum {
 		case 1:
@@ -2638,7 +2683,7 @@ func (m *ClientMessage) UnmarshalVT(dAtA []byte) error {
 			if postIndex > l {
 				return io.ErrUnexpectedEOF
 			}
-			if oneof, ok := m.Payload.(*ClientMessage_Attach); ok {
+			if oneof, ok := m.Payload.(*SfuRequest_Attach); ok {
 				if err := oneof.Attach.UnmarshalVT(dAtA[iNdEx:postIndex]); err != nil {
 					return err
 				}
@@ -2647,7 +2692,7 @@ func (m *ClientMessage) UnmarshalVT(dAtA []byte) error {
 				if err := v.UnmarshalVT(dAtA[iNdEx:postIndex]); err != nil {
 					return err
 				}
-				m.Payload = &ClientMessage_Attach{v}
+				m.Payload = &SfuRequest_Attach{v}
 			}
 			iNdEx = postIndex
 		case 2:
@@ -2679,7 +2724,7 @@ func (m *ClientMessage) UnmarshalVT(dAtA []byte) error {
 			if postIndex > l {
 				return io.ErrUnexpectedEOF
 			}
-			if oneof, ok := m.Payload.(*ClientMessage_Publish); ok {
+			if oneof, ok := m.Payload.(*SfuRequest_Publish); ok {
 				if err := oneof.Publish.UnmarshalVT(dAtA[iNdEx:postIndex]); err != nil {
 					return err
 				}
@@ -2688,7 +2733,7 @@ func (m *ClientMessage) UnmarshalVT(dAtA []byte) error {
 				if err := v.UnmarshalVT(dAtA[iNdEx:postIndex]); err != nil {
 					return err
 				}
-				m.Payload = &ClientMessage_Publish{v}
+				m.Payload = &SfuRequest_Publish{v}
 			}
 			iNdEx = postIndex
 		case 3:
@@ -2720,7 +2765,7 @@ func (m *ClientMessage) UnmarshalVT(dAtA []byte) error {
 			if postIndex > l {
 				return io.ErrUnexpectedEOF
 			}
-			if oneof, ok := m.Payload.(*ClientMessage_Subscribe); ok {
+			if oneof, ok := m.Payload.(*SfuRequest_Subscribe); ok {
 				if err := oneof.Subscribe.UnmarshalVT(dAtA[iNdEx:postIndex]); err != nil {
 					return err
 				}
@@ -2729,7 +2774,7 @@ func (m *ClientMessage) UnmarshalVT(dAtA []byte) error {
 				if err := v.UnmarshalVT(dAtA[iNdEx:postIndex]); err != nil {
 					return err
 				}
-				m.Payload = &ClientMessage_Subscribe{v}
+				m.Payload = &SfuRequest_Subscribe{v}
 			}
 			iNdEx = postIndex
 		case 4:
@@ -2761,7 +2806,7 @@ func (m *ClientMessage) UnmarshalVT(dAtA []byte) error {
 			if postIndex > l {
 				return io.ErrUnexpectedEOF
 			}
-			if oneof, ok := m.Payload.(*ClientMessage_Close); ok {
+			if oneof, ok := m.Payload.(*SfuRequest_Close); ok {
 				if err := oneof.Close.UnmarshalVT(dAtA[iNdEx:postIndex]); err != nil {
 					return err
 				}
@@ -2770,7 +2815,7 @@ func (m *ClientMessage) UnmarshalVT(dAtA []byte) error {
 				if err := v.UnmarshalVT(dAtA[iNdEx:postIndex]); err != nil {
 					return err
 				}
-				m.Payload = &ClientMessage_Close{v}
+				m.Payload = &SfuRequest_Close{v}
 			}
 			iNdEx = postIndex
 		default:
@@ -2795,7 +2840,7 @@ func (m *ClientMessage) UnmarshalVT(dAtA []byte) error {
 	}
 	return nil
 }
-func (m *ServerMessage) UnmarshalVT(dAtA []byte) error {
+func (m *SfuEvent) UnmarshalVT(dAtA []byte) error {
 	l := len(dAtA)
 	iNdEx := 0
 	for iNdEx < l {
@@ -2818,10 +2863,10 @@ func (m *ServerMessage) UnmarshalVT(dAtA []byte) error {
 		fieldNum := int32(wire >> 3)
 		wireType := int(wire & 0x7)
 		if wireType == 4 {
-			return fmt.Errorf("proto: ServerMessage: wiretype end group for non-group")
+			return fmt.Errorf("proto: SfuEvent: wiretype end group for non-group")
 		}
 		if fieldNum <= 0 {
-			return fmt.Errorf("proto: ServerMessage: illegal tag %d (wire type %d)", fieldNum, wire)
+			return fmt.Errorf("proto: SfuEvent: illegal tag %d (wire type %d)", fieldNum, wire)
 		}
 		switch fieldNum {
 		case 1:
@@ -2853,7 +2898,7 @@ func (m *ServerMessage) UnmarshalVT(dAtA []byte) error {
 			if postIndex > l {
 				return io.ErrUnexpectedEOF
 			}
-			if oneof, ok := m.Payload.(*ServerMessage_Attached); ok {
+			if oneof, ok := m.Payload.(*SfuEvent_Attached); ok {
 				if err := oneof.Attached.UnmarshalVT(dAtA[iNdEx:postIndex]); err != nil {
 					return err
 				}
@@ -2862,7 +2907,7 @@ func (m *ServerMessage) UnmarshalVT(dAtA []byte) error {
 				if err := v.UnmarshalVT(dAtA[iNdEx:postIndex]); err != nil {
 					return err
 				}
-				m.Payload = &ServerMessage_Attached{v}
+				m.Payload = &SfuEvent_Attached{v}
 			}
 			iNdEx = postIndex
 		case 2:
@@ -2894,7 +2939,7 @@ func (m *ServerMessage) UnmarshalVT(dAtA []byte) error {
 			if postIndex > l {
 				return io.ErrUnexpectedEOF
 			}
-			if oneof, ok := m.Payload.(*ServerMessage_CallState); ok {
+			if oneof, ok := m.Payload.(*SfuEvent_CallState); ok {
 				if err := oneof.CallState.UnmarshalVT(dAtA[iNdEx:postIndex]); err != nil {
 					return err
 				}
@@ -2903,7 +2948,7 @@ func (m *ServerMessage) UnmarshalVT(dAtA []byte) error {
 				if err := v.UnmarshalVT(dAtA[iNdEx:postIndex]); err != nil {
 					return err
 				}
-				m.Payload = &ServerMessage_CallState{v}
+				m.Payload = &SfuEvent_CallState{v}
 			}
 			iNdEx = postIndex
 		case 3:
@@ -2935,7 +2980,7 @@ func (m *ServerMessage) UnmarshalVT(dAtA []byte) error {
 			if postIndex > l {
 				return io.ErrUnexpectedEOF
 			}
-			if oneof, ok := m.Payload.(*ServerMessage_Directives); ok {
+			if oneof, ok := m.Payload.(*SfuEvent_Directives); ok {
 				if err := oneof.Directives.UnmarshalVT(dAtA[iNdEx:postIndex]); err != nil {
 					return err
 				}
@@ -2944,7 +2989,7 @@ func (m *ServerMessage) UnmarshalVT(dAtA []byte) error {
 				if err := v.UnmarshalVT(dAtA[iNdEx:postIndex]); err != nil {
 					return err
 				}
-				m.Payload = &ServerMessage_Directives{v}
+				m.Payload = &SfuEvent_Directives{v}
 			}
 			iNdEx = postIndex
 		case 4:
@@ -2976,7 +3021,7 @@ func (m *ServerMessage) UnmarshalVT(dAtA []byte) error {
 			if postIndex > l {
 				return io.ErrUnexpectedEOF
 			}
-			if oneof, ok := m.Payload.(*ServerMessage_Migrate); ok {
+			if oneof, ok := m.Payload.(*SfuEvent_Migrate); ok {
 				if err := oneof.Migrate.UnmarshalVT(dAtA[iNdEx:postIndex]); err != nil {
 					return err
 				}
@@ -2985,7 +3030,7 @@ func (m *ServerMessage) UnmarshalVT(dAtA []byte) error {
 				if err := v.UnmarshalVT(dAtA[iNdEx:postIndex]); err != nil {
 					return err
 				}
-				m.Payload = &ServerMessage_Migrate{v}
+				m.Payload = &SfuEvent_Migrate{v}
 			}
 			iNdEx = postIndex
 		case 5:
@@ -3017,7 +3062,7 @@ func (m *ServerMessage) UnmarshalVT(dAtA []byte) error {
 			if postIndex > l {
 				return io.ErrUnexpectedEOF
 			}
-			if oneof, ok := m.Payload.(*ServerMessage_Close); ok {
+			if oneof, ok := m.Payload.(*SfuEvent_Close); ok {
 				if err := oneof.Close.UnmarshalVT(dAtA[iNdEx:postIndex]); err != nil {
 					return err
 				}
@@ -3026,7 +3071,7 @@ func (m *ServerMessage) UnmarshalVT(dAtA []byte) error {
 				if err := v.UnmarshalVT(dAtA[iNdEx:postIndex]); err != nil {
 					return err
 				}
-				m.Payload = &ServerMessage_Close{v}
+				m.Payload = &SfuEvent_Close{v}
 			}
 			iNdEx = postIndex
 		case 6:
@@ -3058,7 +3103,7 @@ func (m *ServerMessage) UnmarshalVT(dAtA []byte) error {
 			if postIndex > l {
 				return io.ErrUnexpectedEOF
 			}
-			if oneof, ok := m.Payload.(*ServerMessage_Activity); ok {
+			if oneof, ok := m.Payload.(*SfuEvent_Activity); ok {
 				if err := oneof.Activity.UnmarshalVT(dAtA[iNdEx:postIndex]); err != nil {
 					return err
 				}
@@ -3067,7 +3112,7 @@ func (m *ServerMessage) UnmarshalVT(dAtA []byte) error {
 				if err := v.UnmarshalVT(dAtA[iNdEx:postIndex]); err != nil {
 					return err
 				}
-				m.Payload = &ServerMessage_Activity{v}
+				m.Payload = &SfuEvent_Activity{v}
 			}
 			iNdEx = postIndex
 		default:
@@ -3092,7 +3137,7 @@ func (m *ServerMessage) UnmarshalVT(dAtA []byte) error {
 	}
 	return nil
 }
-func (m *ClientInfo) UnmarshalVT(dAtA []byte) error {
+func (m *ClientDetails) UnmarshalVT(dAtA []byte) error {
 	l := len(dAtA)
 	iNdEx := 0
 	for iNdEx < l {
@@ -3115,10 +3160,10 @@ func (m *ClientInfo) UnmarshalVT(dAtA []byte) error {
 		fieldNum := int32(wire >> 3)
 		wireType := int(wire & 0x7)
 		if wireType == 4 {
-			return fmt.Errorf("proto: ClientInfo: wiretype end group for non-group")
+			return fmt.Errorf("proto: ClientDetails: wiretype end group for non-group")
 		}
 		if fieldNum <= 0 {
-			return fmt.Errorf("proto: ClientInfo: illegal tag %d (wire type %d)", fieldNum, wire)
+			return fmt.Errorf("proto: ClientDetails: illegal tag %d (wire type %d)", fieldNum, wire)
 		}
 		switch fieldNum {
 		case 1:
@@ -3302,7 +3347,7 @@ func (m *CallGrants) UnmarshalVT(dAtA []byte) error {
 		switch fieldNum {
 		case 1:
 			if wireType != 0 {
-				return fmt.Errorf("proto: wrong wireType = %d for field Audio", wireType)
+				return fmt.Errorf("proto: wrong wireType = %d for field CanPublishAudio", wireType)
 			}
 			var v int
 			for shift := uint(0); ; shift += 7 {
@@ -3319,10 +3364,10 @@ func (m *CallGrants) UnmarshalVT(dAtA []byte) error {
 					break
 				}
 			}
-			m.Audio = bool(v != 0)
+			m.CanPublishAudio = bool(v != 0)
 		case 2:
 			if wireType != 0 {
-				return fmt.Errorf("proto: wrong wireType = %d for field Video", wireType)
+				return fmt.Errorf("proto: wrong wireType = %d for field CanPublishVideo", wireType)
 			}
 			var v int
 			for shift := uint(0); ; shift += 7 {
@@ -3339,10 +3384,10 @@ func (m *CallGrants) UnmarshalVT(dAtA []byte) error {
 					break
 				}
 			}
-			m.Video = bool(v != 0)
+			m.CanPublishVideo = bool(v != 0)
 		case 3:
 			if wireType != 0 {
-				return fmt.Errorf("proto: wrong wireType = %d for field ScreenShare", wireType)
+				return fmt.Errorf("proto: wrong wireType = %d for field CanScreenshare", wireType)
 			}
 			var v int
 			for shift := uint(0); ; shift += 7 {
@@ -3359,7 +3404,7 @@ func (m *CallGrants) UnmarshalVT(dAtA []byte) error {
 					break
 				}
 			}
-			m.ScreenShare = bool(v != 0)
+			m.CanScreenshare = bool(v != 0)
 		default:
 			iNdEx = preIndex
 			skippy, err := skip(dAtA[iNdEx:])
@@ -3413,7 +3458,7 @@ func (m *Attach) UnmarshalVT(dAtA []byte) error {
 		switch fieldNum {
 		case 1:
 			if wireType != 2 {
-				return fmt.Errorf("proto: wrong wireType = %d for field Jwt", wireType)
+				return fmt.Errorf("proto: wrong wireType = %d for field Token", wireType)
 			}
 			var byteLen int
 			for shift := uint(0); ; shift += 7 {
@@ -3440,9 +3485,9 @@ func (m *Attach) UnmarshalVT(dAtA []byte) error {
 			if postIndex > l {
 				return io.ErrUnexpectedEOF
 			}
-			m.Jwt = append(m.Jwt[:0], dAtA[iNdEx:postIndex]...)
-			if m.Jwt == nil {
-				m.Jwt = []byte{}
+			m.Token = append(m.Token[:0], dAtA[iNdEx:postIndex]...)
+			if m.Token == nil {
+				m.Token = []byte{}
 			}
 			iNdEx = postIndex
 		case 2:
@@ -3545,7 +3590,7 @@ func (m *Attach) UnmarshalVT(dAtA []byte) error {
 			iNdEx = postIndex
 		case 5:
 			if wireType != 2 {
-				return fmt.Errorf("proto: wrong wireType = %d for field ClientInfo", wireType)
+				return fmt.Errorf("proto: wrong wireType = %d for field ClientDetails", wireType)
 			}
 			var msglen int
 			for shift := uint(0); ; shift += 7 {
@@ -3572,10 +3617,10 @@ func (m *Attach) UnmarshalVT(dAtA []byte) error {
 			if postIndex > l {
 				return io.ErrUnexpectedEOF
 			}
-			if m.ClientInfo == nil {
-				m.ClientInfo = &ClientInfo{}
+			if m.ClientDetails == nil {
+				m.ClientDetails = &ClientDetails{}
 			}
-			if err := m.ClientInfo.UnmarshalVT(dAtA[iNdEx:postIndex]); err != nil {
+			if err := m.ClientDetails.UnmarshalVT(dAtA[iNdEx:postIndex]); err != nil {
 				return err
 			}
 			iNdEx = postIndex
@@ -3961,9 +4006,9 @@ func (m *Attached) UnmarshalVT(dAtA []byte) error {
 			}
 		case 5:
 			if wireType != 0 {
-				return fmt.Errorf("proto: wrong wireType = %d for field SelfPeerId", wireType)
+				return fmt.Errorf("proto: wrong wireType = %d for field SelfParticipantId", wireType)
 			}
-			m.SelfPeerId = 0
+			m.SelfParticipantId = 0
 			for shift := uint(0); ; shift += 7 {
 				if shift >= 64 {
 					return ErrIntOverflow
@@ -3973,7 +4018,7 @@ func (m *Attached) UnmarshalVT(dAtA []byte) error {
 				}
 				b := dAtA[iNdEx]
 				iNdEx++
-				m.SelfPeerId |= uint32(b&0x7F) << shift
+				m.SelfParticipantId |= uint32(b&0x7F) << shift
 				if b < 0x80 {
 					break
 				}
@@ -4259,7 +4304,7 @@ func (m *CallState) UnmarshalVT(dAtA []byte) error {
 			m.Truncated = bool(v != 0)
 		case 6:
 			if wireType != 2 {
-				return fmt.Errorf("proto: wrong wireType = %d for field Counts", wireType)
+				return fmt.Errorf("proto: wrong wireType = %d for field ParticipantCount", wireType)
 			}
 			var msglen int
 			for shift := uint(0); ; shift += 7 {
@@ -4286,14 +4331,24 @@ func (m *CallState) UnmarshalVT(dAtA []byte) error {
 			if postIndex > l {
 				return io.ErrUnexpectedEOF
 			}
-			if m.Counts == nil {
-				m.Counts = &CallCounts{}
+			if m.ParticipantCount == nil {
+				m.ParticipantCount = &ParticipantCount{}
 			}
-			if err := m.Counts.UnmarshalVT(dAtA[iNdEx:postIndex]); err != nil {
+			if err := m.ParticipantCount.UnmarshalVT(dAtA[iNdEx:postIndex]); err != nil {
 				return err
 			}
 			iNdEx = postIndex
 		case 7:
+			if wireType != 5 {
+				return fmt.Errorf("proto: wrong wireType = %d for field StartedAtS", wireType)
+			}
+			m.StartedAtS = 0
+			if (iNdEx + 4) > l {
+				return io.ErrUnexpectedEOF
+			}
+			m.StartedAtS = uint32(binary.LittleEndian.Uint32(dAtA[iNdEx:]))
+			iNdEx += 4
+		case 8:
 			if wireType == 0 {
 				var v uint32
 				for shift := uint(0); ; shift += 7 {
@@ -4369,7 +4424,7 @@ func (m *CallState) UnmarshalVT(dAtA []byte) error {
 			} else {
 				return fmt.Errorf("proto: wrong wireType = %d for field Pins", wireType)
 			}
-		case 8:
+		case 9:
 			if wireType == 0 {
 				var v uint32
 				for shift := uint(0); ; shift += 7 {
@@ -4386,7 +4441,7 @@ func (m *CallState) UnmarshalVT(dAtA []byte) error {
 						break
 					}
 				}
-				m.RemovedPeerIds = append(m.RemovedPeerIds, v)
+				m.RemovedParticipantIds = append(m.RemovedParticipantIds, v)
 			} else if wireType == 2 {
 				var packedLen int
 				for shift := uint(0); ; shift += 7 {
@@ -4421,8 +4476,8 @@ func (m *CallState) UnmarshalVT(dAtA []byte) error {
 					}
 				}
 				elementCount = count
-				if elementCount != 0 && len(m.RemovedPeerIds) == 0 {
-					m.RemovedPeerIds = make([]uint32, 0, elementCount)
+				if elementCount != 0 && len(m.RemovedParticipantIds) == 0 {
+					m.RemovedParticipantIds = make([]uint32, 0, elementCount)
 				}
 				for iNdEx < postIndex {
 					var v uint32
@@ -4440,12 +4495,12 @@ func (m *CallState) UnmarshalVT(dAtA []byte) error {
 							break
 						}
 					}
-					m.RemovedPeerIds = append(m.RemovedPeerIds, v)
+					m.RemovedParticipantIds = append(m.RemovedParticipantIds, v)
 				}
 			} else {
-				return fmt.Errorf("proto: wrong wireType = %d for field RemovedPeerIds", wireType)
+				return fmt.Errorf("proto: wrong wireType = %d for field RemovedParticipantIds", wireType)
 			}
-		case 9:
+		case 10:
 			if wireType != 2 {
 				return fmt.Errorf("proto: wrong wireType = %d for field Participants", wireType)
 			}
@@ -4501,7 +4556,7 @@ func (m *CallState) UnmarshalVT(dAtA []byte) error {
 	}
 	return nil
 }
-func (m *CallCounts) UnmarshalVT(dAtA []byte) error {
+func (m *ParticipantCount) UnmarshalVT(dAtA []byte) error {
 	l := len(dAtA)
 	iNdEx := 0
 	for iNdEx < l {
@@ -4524,10 +4579,10 @@ func (m *CallCounts) UnmarshalVT(dAtA []byte) error {
 		fieldNum := int32(wire >> 3)
 		wireType := int(wire & 0x7)
 		if wireType == 4 {
-			return fmt.Errorf("proto: CallCounts: wiretype end group for non-group")
+			return fmt.Errorf("proto: ParticipantCount: wiretype end group for non-group")
 		}
 		if fieldNum <= 0 {
-			return fmt.Errorf("proto: CallCounts: illegal tag %d (wire type %d)", fieldNum, wire)
+			return fmt.Errorf("proto: ParticipantCount: illegal tag %d (wire type %d)", fieldNum, wire)
 		}
 		switch fieldNum {
 		case 1:
@@ -4568,16 +4623,6 @@ func (m *CallCounts) UnmarshalVT(dAtA []byte) error {
 					break
 				}
 			}
-		case 3:
-			if wireType != 5 {
-				return fmt.Errorf("proto: wrong wireType = %d for field StartedAtS", wireType)
-			}
-			m.StartedAtS = 0
-			if (iNdEx + 4) > l {
-				return io.ErrUnexpectedEOF
-			}
-			m.StartedAtS = uint32(binary.LittleEndian.Uint32(dAtA[iNdEx:]))
-			iNdEx += 4
 		default:
 			iNdEx = preIndex
 			skippy, err := skip(dAtA[iNdEx:])
@@ -4631,9 +4676,9 @@ func (m *Participant) UnmarshalVT(dAtA []byte) error {
 		switch fieldNum {
 		case 1:
 			if wireType != 0 {
-				return fmt.Errorf("proto: wrong wireType = %d for field PeerId", wireType)
+				return fmt.Errorf("proto: wrong wireType = %d for field ParticipantId", wireType)
 			}
-			m.PeerId = 0
+			m.ParticipantId = 0
 			for shift := uint(0); ; shift += 7 {
 				if shift >= 64 {
 					return ErrIntOverflow
@@ -4643,7 +4688,7 @@ func (m *Participant) UnmarshalVT(dAtA []byte) error {
 				}
 				b := dAtA[iNdEx]
 				iNdEx++
-				m.PeerId |= uint32(b&0x7F) << shift
+				m.ParticipantId |= uint32(b&0x7F) << shift
 				if b < 0x80 {
 					break
 				}
@@ -4991,7 +5036,7 @@ func (m *ParticipantMeta) UnmarshalVT(dAtA []byte) error {
 			iNdEx = postIndex
 		case 4:
 			if wireType != 2 {
-				return fmt.Errorf("proto: wrong wireType = %d for field CustomJson", wireType)
+				return fmt.Errorf("proto: wrong wireType = %d for field Custom", wireType)
 			}
 			var byteLen int
 			for shift := uint(0); ; shift += 7 {
@@ -5018,9 +5063,9 @@ func (m *ParticipantMeta) UnmarshalVT(dAtA []byte) error {
 			if postIndex > l {
 				return io.ErrUnexpectedEOF
 			}
-			m.CustomJson = append(m.CustomJson[:0], dAtA[iNdEx:postIndex]...)
-			if m.CustomJson == nil {
-				m.CustomJson = []byte{}
+			m.Custom = append(m.Custom[:0], dAtA[iNdEx:postIndex]...)
+			if m.Custom == nil {
+				m.Custom = []byte{}
 			}
 			iNdEx = postIndex
 		case 5:
@@ -5114,9 +5159,9 @@ func (m *Track) UnmarshalVT(dAtA []byte) error {
 			}
 		case 2:
 			if wireType != 0 {
-				return fmt.Errorf("proto: wrong wireType = %d for field Kind", wireType)
+				return fmt.Errorf("proto: wrong wireType = %d for field TrackType", wireType)
 			}
-			m.Kind = 0
+			m.TrackType = 0
 			for shift := uint(0); ; shift += 7 {
 				if shift >= 64 {
 					return ErrIntOverflow
@@ -5126,7 +5171,7 @@ func (m *Track) UnmarshalVT(dAtA []byte) error {
 				}
 				b := dAtA[iNdEx]
 				iNdEx++
-				m.Kind |= TrackKind(b&0x7F) << shift
+				m.TrackType |= TrackType(b&0x7F) << shift
 				if b < 0x80 {
 					break
 				}
@@ -5296,9 +5341,9 @@ func (m *Encoding) UnmarshalVT(dAtA []byte) error {
 			}
 		case 2:
 			if wireType != 0 {
-				return fmt.Errorf("proto: wrong wireType = %d for field Pt", wireType)
+				return fmt.Errorf("proto: wrong wireType = %d for field PayloadType", wireType)
 			}
-			m.Pt = 0
+			m.PayloadType = 0
 			for shift := uint(0); ; shift += 7 {
 				if shift >= 64 {
 					return ErrIntOverflow
@@ -5308,7 +5353,7 @@ func (m *Encoding) UnmarshalVT(dAtA []byte) error {
 				}
 				b := dAtA[iNdEx]
 				iNdEx++
-				m.Pt |= uint32(b&0x7F) << shift
+				m.PayloadType |= uint32(b&0x7F) << shift
 				if b < 0x80 {
 					break
 				}
@@ -5460,9 +5505,9 @@ func (m *Encoding) UnmarshalVT(dAtA []byte) error {
 			}
 		case 11:
 			if wireType != 0 {
-				return fmt.Errorf("proto: wrong wireType = %d for field Quality", wireType)
+				return fmt.Errorf("proto: wrong wireType = %d for field VideoQuality", wireType)
 			}
-			m.Quality = 0
+			m.VideoQuality = 0
 			for shift := uint(0); ; shift += 7 {
 				if shift >= 64 {
 					return ErrIntOverflow
@@ -5472,7 +5517,36 @@ func (m *Encoding) UnmarshalVT(dAtA []byte) error {
 				}
 				b := dAtA[iNdEx]
 				iNdEx++
-				m.Quality |= Quality(b&0x7F) << shift
+				m.VideoQuality |= VideoQuality(b&0x7F) << shift
+				if b < 0x80 {
+					break
+				}
+			}
+		case 12:
+			if wireType != 5 {
+				return fmt.Errorf("proto: wrong wireType = %d for field RtxSsrc", wireType)
+			}
+			m.RtxSsrc = 0
+			if (iNdEx + 4) > l {
+				return io.ErrUnexpectedEOF
+			}
+			m.RtxSsrc = uint32(binary.LittleEndian.Uint32(dAtA[iNdEx:]))
+			iNdEx += 4
+		case 13:
+			if wireType != 0 {
+				return fmt.Errorf("proto: wrong wireType = %d for field RtxPayloadType", wireType)
+			}
+			m.RtxPayloadType = 0
+			for shift := uint(0); ; shift += 7 {
+				if shift >= 64 {
+					return ErrIntOverflow
+				}
+				if iNdEx >= l {
+					return io.ErrUnexpectedEOF
+				}
+				b := dAtA[iNdEx]
+				iNdEx++
+				m.RtxPayloadType |= uint32(b&0x7F) << shift
 				if b < 0x80 {
 					break
 				}
@@ -5530,9 +5604,9 @@ func (m *PublishOption) UnmarshalVT(dAtA []byte) error {
 		switch fieldNum {
 		case 1:
 			if wireType != 0 {
-				return fmt.Errorf("proto: wrong wireType = %d for field Kind", wireType)
+				return fmt.Errorf("proto: wrong wireType = %d for field TrackType", wireType)
 			}
-			m.Kind = 0
+			m.TrackType = 0
 			for shift := uint(0); ; shift += 7 {
 				if shift >= 64 {
 					return ErrIntOverflow
@@ -5542,7 +5616,7 @@ func (m *PublishOption) UnmarshalVT(dAtA []byte) error {
 				}
 				b := dAtA[iNdEx]
 				iNdEx++
-				m.Kind |= TrackKind(b&0x7F) << shift
+				m.TrackType |= TrackType(b&0x7F) << shift
 				if b < 0x80 {
 					break
 				}
@@ -5662,6 +5736,75 @@ func (m *PublishOption) UnmarshalVT(dAtA []byte) error {
 				}
 			}
 			m.Paused = bool(v != 0)
+		case 8:
+			if wireType == 0 {
+				var v VideoQuality
+				for shift := uint(0); ; shift += 7 {
+					if shift >= 64 {
+						return ErrIntOverflow
+					}
+					if iNdEx >= l {
+						return io.ErrUnexpectedEOF
+					}
+					b := dAtA[iNdEx]
+					iNdEx++
+					v |= VideoQuality(b&0x7F) << shift
+					if b < 0x80 {
+						break
+					}
+				}
+				m.ActiveVideoQualities = append(m.ActiveVideoQualities, v)
+			} else if wireType == 2 {
+				var packedLen int
+				for shift := uint(0); ; shift += 7 {
+					if shift >= 64 {
+						return ErrIntOverflow
+					}
+					if iNdEx >= l {
+						return io.ErrUnexpectedEOF
+					}
+					b := dAtA[iNdEx]
+					iNdEx++
+					packedLen |= int(b&0x7F) << shift
+					if b < 0x80 {
+						break
+					}
+				}
+				if packedLen < 0 {
+					return ErrInvalidLength
+				}
+				postIndex := iNdEx + packedLen
+				if postIndex < 0 {
+					return ErrInvalidLength
+				}
+				if postIndex > l {
+					return io.ErrUnexpectedEOF
+				}
+				var elementCount int
+				if elementCount != 0 && len(m.ActiveVideoQualities) == 0 {
+					m.ActiveVideoQualities = make([]VideoQuality, 0, elementCount)
+				}
+				for iNdEx < postIndex {
+					var v VideoQuality
+					for shift := uint(0); ; shift += 7 {
+						if shift >= 64 {
+							return ErrIntOverflow
+						}
+						if iNdEx >= l {
+							return io.ErrUnexpectedEOF
+						}
+						b := dAtA[iNdEx]
+						iNdEx++
+						v |= VideoQuality(b&0x7F) << shift
+						if b < 0x80 {
+							break
+						}
+					}
+					m.ActiveVideoQualities = append(m.ActiveVideoQualities, v)
+				}
+			} else {
+				return fmt.Errorf("proto: wrong wireType = %d for field ActiveVideoQualities", wireType)
+			}
 		default:
 			iNdEx = preIndex
 			skippy, err := skip(dAtA[iNdEx:])
@@ -5944,9 +6087,9 @@ func (m *TrackSubscription) UnmarshalVT(dAtA []byte) error {
 			}
 		case 2:
 			if wireType != 0 {
-				return fmt.Errorf("proto: wrong wireType = %d for field Quality", wireType)
+				return fmt.Errorf("proto: wrong wireType = %d for field VideoQuality", wireType)
 			}
-			m.Quality = 0
+			m.VideoQuality = 0
 			for shift := uint(0); ; shift += 7 {
 				if shift >= 64 {
 					return ErrIntOverflow
@@ -5956,7 +6099,7 @@ func (m *TrackSubscription) UnmarshalVT(dAtA []byte) error {
 				}
 				b := dAtA[iNdEx]
 				iNdEx++
-				m.Quality |= Quality(b&0x7F) << shift
+				m.VideoQuality |= VideoQuality(b&0x7F) << shift
 				if b < 0x80 {
 					break
 				}
@@ -6272,7 +6415,7 @@ func (m *RemoteMute) UnmarshalVT(dAtA []byte) error {
 				}
 				b := dAtA[iNdEx]
 				iNdEx++
-				m.Reason |= RemoteMuteReason(b&0x7F) << shift
+				m.Reason |= TrackUnpublishReason(b&0x7F) << shift
 				if b < 0x80 {
 					break
 				}
@@ -6517,7 +6660,7 @@ func (m *Migrate) UnmarshalVT(dAtA []byte) error {
 				}
 				b := dAtA[iNdEx]
 				iNdEx++
-				m.Reason |= MigrateReason(b&0x7F) << shift
+				m.Reason |= GoAwayReason(b&0x7F) << shift
 				if b < 0x80 {
 					break
 				}
@@ -6685,9 +6828,9 @@ func (m *Activity) UnmarshalVT(dAtA []byte) error {
 		switch fieldNum {
 		case 1:
 			if wireType != 0 {
-				return fmt.Errorf("proto: wrong wireType = %d for field DominantPeerId", wireType)
+				return fmt.Errorf("proto: wrong wireType = %d for field DominantParticipantId", wireType)
 			}
-			m.DominantPeerId = 0
+			m.DominantParticipantId = 0
 			for shift := uint(0); ; shift += 7 {
 				if shift >= 64 {
 					return ErrIntOverflow
@@ -6697,7 +6840,7 @@ func (m *Activity) UnmarshalVT(dAtA []byte) error {
 				}
 				b := dAtA[iNdEx]
 				iNdEx++
-				m.DominantPeerId |= uint32(b&0x7F) << shift
+				m.DominantParticipantId |= uint32(b&0x7F) << shift
 				if b < 0x80 {
 					break
 				}
