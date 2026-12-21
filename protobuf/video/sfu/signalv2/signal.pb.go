@@ -361,6 +361,7 @@ type SfuRequest struct {
 	unknownFields protoimpl.UnknownFields
 
 	// Types that are assignable to Payload:
+	//
 	//	*SfuRequest_Attach
 	//	*SfuRequest_Publish
 	//	*SfuRequest_Subscribe
@@ -470,6 +471,7 @@ type SfuEvent struct {
 	unknownFields protoimpl.UnknownFields
 
 	// Types that are assignable to Payload:
+	//
 	//	*SfuEvent_Attached
 	//	*SfuEvent_CallState
 	//	*SfuEvent_Directives
@@ -884,6 +886,7 @@ type Attach struct {
 	unknownFields protoimpl.UnknownFields
 
 	// Types that are assignable to Mode:
+	//
 	//	*Attach_Join
 	//	*Attach_Resume
 	Mode isAttach_Mode `protobuf_oneof:"mode"`
