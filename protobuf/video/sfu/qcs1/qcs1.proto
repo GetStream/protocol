@@ -1,18 +1,21 @@
 // QCS1 is a minimal, transport-agnostic call signaling protocol designed to sit
-// on top of a QUIC-native SFU endpoint, with identical TCP or WebSocket
-// fallback when UDP is blocked.
+// on top of a QUIC-native SFU endpoint, with identical TLS/TCP or binary
+// WebSocket fallback when UDP is blocked.
 //
 // Channel contract:
 // - One reliable, ordered channel for SfuRequest and SfuEvent.
 // - One optional unreliable channel for Activity ticks (falls back to the
 //   reliable channel when unavailable).
 //
-// Media framing, RTP/RTCP, stats, keepalives, and congestion control belong to
-// the underlying transport layer and are intentionally absent from this schema.
+// Packet framing, RTCP, stats, keepalives, and congestion control belong to the
+// underlying transport layer. Signaling carries only track/encoding SSRC
+// bindings and materialized call state.
 //
 // ID convention:
 // - 0 is reserved as unset/invalid for participant_id, track_id, state_epoch,
 //   and gen. Valid values are always >= 1.
+// - track_id uses one namespace end-to-end: client-assigned on uplink and
+//   unique within participant_id on downlink.
 
 syntax = "proto3";
 
@@ -24,8 +27,6 @@ option java_multiple_files = true;
 option java_outer_classname = "SfuQcs1V1";
 
 // Strictly directional client-to-SFU envelope.
-// Future transport extensions can add an optional branch here without
-// changing core call signaling messages or state transitions.
 message SfuRequest {
   oneof payload {
     Attach attach = 1;
@@ -74,6 +75,11 @@ enum VideoQuality {
   VIDEO_QUALITY_OFF = 4;
 }
 
+// CloseCode determines client reconnect behavior with no redundant booleans:
+// - Terminal (move to closed): LEAVE, REPLACED, KICKED, CALL_ENDED, FORBIDDEN,
+//   E2EE_REQUIRED, STALE_GEN, INVALID.
+// - Retry with backoff (keep resume token): DRAIN, CALL_FULL, UNAVAILABLE.
+// - Refresh token and cold Attach (Join): RESUME_EXPIRED, UNAUTHORIZED.
 enum CloseCode {
   CLOSE_CODE_UNSPECIFIED = 0;
   CLOSE_CODE_LEAVE = 1;
@@ -91,14 +97,6 @@ enum CloseCode {
   CLOSE_CODE_UNAVAILABLE = 13;
 }
 
-enum PublishOp {
-  PUBLISH_OP_UNSPECIFIED = 0;
-  PUBLISH_OP_UPSERT = 1;
-  PUBLISH_OP_UNPUBLISH = 2;
-  PUBLISH_OP_MUTE = 3;
-  PUBLISH_OP_UNMUTE = 4;
-}
-
 enum TrackUnpublishReason {
   TRACK_UNPUBLISH_REASON_UNSPECIFIED = 0;
   TRACK_UNPUBLISH_REASON_USER_MUTED = 1;
@@ -113,7 +111,7 @@ enum GoAwayReason {
   GO_AWAY_REASON_REBALANCE = 2;
 }
 
-// Optional client details sent only on cold join.
+// Optional client details sent only on cold Join.
 message ClientDetails {
   string sdk = 1;
   string sdk_version = 2;
@@ -129,76 +127,97 @@ message CallGrants {
   bool can_screenshare = 3;
 }
 
-// Attach performs cold join (resume empty), warm reconnect, transport fallback
-// handover, or cross-SFU migration (resume non-empty).
-//
-// Warm Attach is idempotent and replay-safe (safe for QUIC 0-RTT when the
-// transport supports it). Always include active_tracks on warm Attach so a
-// freshly restarted or target SFU can recover publisher state in one flight.
-message Attach {
-  // Cold join fields (used when resume is empty).
+// Join performs a cold attach to a call using a fresh auth token.
+message Join {
   bytes token = 1;
   string call_cid = 2;
-  bytes setup_grant = 3;
-  string unified_session_id = 4;
-  ClientDetails client_details = 5;
-  // Warm resume / handover / migrate fields (used when resume is non-empty).
-  bytes resume = 6;
-  // Strictly higher on every reconnect, handover, or migration (>= 1).
-  // The SFU keeps only the highest gen and closes superseded links as REPLACED.
-  uint32 gen = 7;
-  fixed32 state_epoch = 8;
-  uint32 state_ver = 9;
-  // Client preferences and active publisher tracks.
-  bool want_meta = 10;
-  bool e2ee = 11;
-  repeated CodecId codecs = 12;
-  // Ungranted or unsupported tracks are rejected non-fatally via
-  // Directives.remote_mutes rather than failing Attach with Close.
-  repeated Track active_tracks = 13;
+  string unified_session_id = 3;
+  ClientDetails client_details = 4;
 }
 
-// Attached acknowledges Attach without inlining CallState so media can start
-// immediately. When state_in_sync is false, a paced CallState snapshot follows.
+// Resume performs a warm reconnect, transport fallback handover, or cross-SFU
+// migration using a stateless resume token.
+message Resume {
+  bytes token = 1;
+  fixed32 state_epoch = 2;
+  uint32 state_ver = 3;
+}
+
+// Attach opens or takes over a participant session in one flight.
+// active_tracks declares the full desired uplink set (declarative, matching
+// Publish): tracks omitted here are unpublished on reconcile, and ungranted or
+// unsupported tracks are rejected non-fatally via Attached.directives.
+message Attach {
+  oneof mode {
+    Join join = 1;
+    Resume resume = 2;
+  }
+  // Strictly higher on every reconnect, handover, or migration (>= 1).
+  // The SFU keeps only the highest gen and closes superseded links as REPLACED.
+  uint32 gen = 3;
+  bool want_meta = 4;
+  bool e2ee = 5;
+  repeated CodecId codecs = 6;
+  repeated Track active_tracks = 7;
+}
+
+// Attached acknowledges Attach with current session parameters and initial
+// Directives. CallState is omitted when client (state_epoch, state_ver) already
+// matches (state_epoch, state_ver) and the view class is unchanged.
 message Attached {
   string session_id = 1;
   // Short-lived stateless identity and call-membership proof (never caches
-  // mutable roles or CallGrants), rotated on every Attached.
+  // mutable roles or CallGrants), rotated on Attached and mid-call via
+  // Directives.resume.
   bytes resume = 2;
   uint32 resume_ttl_s = 3;
-  uint32 gen = 4;
-  uint32 self_participant_id = 5;
-  fixed32 state_epoch = 6;
-  uint32 state_ver = 7;
-  bool state_in_sync = 8;
-  CallGrants grants = 9;
-  bool e2ee_enabled = 10;
-  repeated PublishOption publish_options = 11;
+  uint32 self_participant_id = 4;
+  fixed32 state_epoch = 5;
+  uint32 state_ver = 6;
+  fixed32 started_at_s = 7;
+  bool e2ee_enabled = 8;
+  Directives directives = 9;
 }
 
-// CallState delivers paced snapshots (<= 4 KB per message, active participants
-// first) or coalesced deltas scoped to (state_epoch, state_ver).
+// PinList distinguishes unchanged (field absent) from cleared (empty PinList).
+message PinList {
+  repeated uint32 participant_ids = 1;
+}
+
+// TrackList distinguishes unchanged (field absent) from all unpublished (empty TrackList).
+message TrackList {
+  repeated Track tracks = 1;
+}
+
+// PublishOptionList distinguishes unchanged (field absent) from cleared (empty list).
+message PublishOptionList {
+  repeated PublishOption publish_options = 1;
+}
+
+// CallState delivers materialized, chunk-packed snapshots or deltas scoped to
+// (state_epoch, state_ver).
 //
 // Ordering invariants:
 // - state_epoch changes on SFU restart or cross-SFU Migrate. Any epoch change
-//   forces a fresh snapshot regardless of state_ver; the client wipes its
-//   participant_id table and re-sends declarative Subscribe targets.
-// - While a multi-chunk snapshot streams (more_chunks = true), the SFU holds
-//   concurrent changes in its dirty-participant coalescer and flushes one
-//   merged delta after more_chunks = false commits the snapshot.
-// - A newer is_snapshot with a higher state_ver discards any partial buffer.
+//   forces a fresh snapshot; the client wipes its participant_id table and
+//   re-sends declarative Subscribe targets.
+// - chunk_index == 0 starts a new chunk sequence and discards any partial buffer.
+// - While a multi-chunk sequence streams (more_chunks = true), the SFU holds
+//   concurrent updates and flushes one coalesced delta after more_chunks = false.
+// - On truncated large calls (truncated = true), the window always contains
+//   self, pinned participants, and participants with tracks; silent viewers
+//   that publish a track or get pinned automatically materialize in full.
 message CallState {
   fixed32 state_epoch = 1;
   uint32 state_ver = 2;
   bool is_snapshot = 3;
-  bool more_chunks = 4;
-  // True when the participant list was bounded to the active window on a large
-  // call; participant_count still carries exact call totals.
-  bool truncated = 5;
-  ParticipantCount participant_count = 6;
-  fixed32 started_at_s = 7;
-  // Online participant_ids ordered from highest to lowest pin priority.
-  repeated uint32 pins = 8;
+  uint32 chunk_index = 4;
+  bool more_chunks = 5;
+  // True when the participant list is bounded on a large call;
+  // participant_count still carries exact call totals.
+  bool truncated = 6;
+  ParticipantCount participant_count = 7;
+  PinList pins = 8;
   repeated uint32 removed_participant_ids = 9;
   repeated Participant participants = 10;
 }
@@ -208,20 +227,17 @@ message ParticipantCount {
   uint32 anonymous = 2;
 }
 
+// Participant represents a materialized participant entry in CallState.
+// - Non-empty user_id denotes a full record (replace stored entry).
+// - tracks == nil leaves tracks unchanged; empty TrackList clears all tracks.
+// - meta == nil leaves meta unchanged; empty ParticipantMeta clears the profile.
 message Participant {
   uint32 participant_id = 1;
-  bool is_delta = 2;
-  // On deltas: false leaves tracks unchanged; true replaces the participant's
-  // full track list (an empty list means all tracks were unpublished).
-  bool has_tracks = 3;
-  bool backstage = 4;
-  // Populated when is_delta is false.
-  string user_id = 5;
-  string session_id = 6;
-  repeated Track tracks = 7;
-  // Sent only when Attach.want_meta is true. When present, replaces the
-  // participant's full profile so clearing optional fields is unambiguous.
-  ParticipantMeta meta = 8;
+  bool backstage = 2;
+  string user_id = 3;
+  string session_id = 4;
+  TrackList tracks = 5;
+  ParticipantMeta meta = 6;
 }
 
 message ParticipantMeta {
@@ -230,20 +246,18 @@ message ParticipantMeta {
   repeated string roles = 3;
   // JSON-encoded custom user data.
   bytes custom = 4;
-  // Seconds elapsed since CallState.started_at_s.
+  // Seconds elapsed since Attached.started_at_s.
   uint32 joined_at_delta_s = 5;
 }
 
 // Track represents one published media track.
-// track_id is client-scoped on uplink (Attach/Publish) and SFU-assigned,
-// call-unique on downlink (CallState/Subscribe/Directives).
+// track_id is >= 1 and unique within participant_id end-to-end.
 message Track {
   uint32 track_id = 1;
   TrackType track_type = 2;
-  uint32 source_epoch = 3;
-  bool muted = 4;
-  bool paused = 5;
-  repeated Encoding encodings = 6;
+  bool muted = 3;
+  bool paused = 4;
+  repeated Encoding encodings = 5;
 }
 
 // Encoding describes one media encoding (or simulcast layer) under a Track.
@@ -283,13 +297,10 @@ message PublishOption {
   repeated VideoQuality active_video_qualities = 8;
 }
 
-// Publish updates one client-owned uplink track.
+// Publish is declarative: it carries the client's full desired uplink track set.
+// Omitting a track unpublishes it; resending is idempotent.
 message Publish {
-  PublishOp op = 1;
-  // Used for UNPUBLISH, MUTE, and UNMUTE.
-  uint32 track_id = 2;
-  // Used for UPSERT (carries its own track_id).
-  Track track = 3;
+  repeated Track tracks = 1;
 }
 
 // Subscribe is declarative: it carries the full desired video and screenshare
@@ -300,21 +311,24 @@ message Subscribe {
 }
 
 message TrackSubscription {
-  // Downlink SFU-assigned track_id (>= 1).
-  uint32 track_id = 1;
+  uint32 participant_id = 1;
+  uint32 track_id = 2;
   // VIDEO_QUALITY_OFF pauses or stops delivery of this track.
-  VideoQuality video_quality = 2;
-  uint32 width = 3;
-  uint32 height = 4;
+  VideoQuality video_quality = 3;
+  uint32 width = 4;
+  uint32 height = 5;
 }
 
-// Directives groups atomic SFU-to-client control updates and non-fatal track
-// rejections (for example host mute-all or permission revokes).
+// Directives groups atomic SFU-to-client control updates, non-fatal track
+// rejections, and silent mid-call resume token rotation.
 message Directives {
   CallGrants grants = 1;
-  repeated PublishOption publish_options = 2;
+  PublishOptionList publish_options = 2;
   repeated RemoteMute remote_mutes = 3;
   repeated InboundTrackState inbound_states = 4;
+  // Optional rotated resume token sent proactively before resume_ttl_s expires.
+  bytes resume = 5;
+  uint32 resume_ttl_s = 6;
 }
 
 message RemoteMute {
@@ -323,9 +337,9 @@ message RemoteMute {
 }
 
 message InboundTrackState {
-  // Downlink SFU-assigned track_id (>= 1).
-  uint32 track_id = 1;
-  bool paused = 2;
+  uint32 participant_id = 1;
+  uint32 track_id = 2;
+  bool paused = 3;
 }
 
 // Migrate instructs the client to perform a make-before-break handover to url
@@ -340,22 +354,21 @@ message Migrate {
 }
 
 // Close deterministically terminates the current connection.
-// Only retryable triggers backoff retry; need_fresh_token refreshes the token
-// and starts a cold Attach; all other codes move straight to closed state.
+// Reconnect behavior is derived solely from code (see CloseCode).
 message Close {
   CloseCode code = 1;
-  bool retryable = 2;
-  bool need_fresh_token = 3;
 }
 
 // Activity carries ephemeral, drop-oldest speaking updates for active
 // participants. Newer ticks overwrite older unsent ticks and must never block
 // media.
 message Activity {
+  // Monotonic sequence number so clients ignore out-of-order unreliable ticks.
+  uint32 seq = 1;
   // 0 indicates no current dominant speaker.
-  uint32 dominant_participant_id = 1;
+  uint32 dominant_participant_id = 2;
   // Each entry packs: (participant_id << 8) | (connection_quality_2b << 6) |
   // (is_speaking << 5) | audio_level_5b, where connection_quality is 0..3 and
   // audio_level is 0..31.
-  repeated uint32 entries = 2;
+  repeated uint32 entries = 3;
 }
