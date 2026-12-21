@@ -67,14 +67,6 @@ enum CodecId {
   CODEC_ID_PCMA = 7;
 }
 
-enum VideoQuality {
-  VIDEO_QUALITY_UNSPECIFIED = 0;
-  VIDEO_QUALITY_LOW = 1;
-  VIDEO_QUALITY_MID = 2;
-  VIDEO_QUALITY_HIGH = 3;
-  VIDEO_QUALITY_OFF = 4;
-}
-
 // CloseCode determines client reconnect behavior with no redundant booleans:
 // - Terminal (move to closed): LEAVE, REPLACED, KICKED, CALL_ENDED, FORBIDDEN,
 //   E2EE_REQUIRED, STALE_GEN, INVALID.
@@ -290,11 +282,13 @@ message Layer {
   fixed32 ssrc = 1;
   // Optional RFC 4588 RTX SSRC for packet loss recovery (0 = unused).
   fixed32 rtx_ssrc = 2;
-  VideoQuality video_quality = 3;
+  // Optional RTP Restriction Identifier (for example "q", "h", "f") for
+  // simulcast layers (empty on single-layer or audio tracks).
+  string rid = 3;
   uint32 width = 4;
   uint32 height = 5;
   uint32 fps = 6;
-  uint32 max_bitrate_kbps = 7;
+  uint32 max_bitrate_bps = 7;
   bool inactive = 8;
 }
 
@@ -302,14 +296,14 @@ message Layer {
 message PublishOption {
   TrackType track_type = 1;
   CodecId codec = 2;
-  uint32 max_bitrate_kbps = 3;
+  uint32 max_bitrate_bps = 3;
   uint32 max_width = 4;
   uint32 max_height = 5;
   uint32 max_fps = 6;
   bool paused = 7;
-  // Simulcast layers the publisher should keep active (empty means all
+  // Simulcast layer RIDs the publisher should keep active (empty means all
   // configured layers are active).
-  repeated VideoQuality active_video_qualities = 8;
+  repeated string active_rids = 8;
 }
 
 // Publish is declarative: it carries the client's full desired uplink track set.
@@ -328,10 +322,12 @@ message Subscribe {
 message TrackSubscription {
   uint32 participant_id = 1;
   uint32 track_id = 2;
-  // VIDEO_QUALITY_OFF pauses or stops delivery of this track.
-  VideoQuality video_quality = 3;
+  // Optional explicit layer RID (empty lets the SFU pick the best layer for
+  // width, height, and max_fps).
+  string rid = 3;
   uint32 width = 4;
   uint32 height = 5;
+  uint32 max_fps = 6;
 }
 
 // Directives groups atomic SFU-to-client control updates, non-fatal track

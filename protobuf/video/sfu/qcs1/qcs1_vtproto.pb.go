@@ -1447,8 +1447,8 @@ func (m *Layer) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
 		i--
 		dAtA[i] = 0x40
 	}
-	if m.MaxBitrateKbps != 0 {
-		i = encodeVarint(dAtA, i, uint64(m.MaxBitrateKbps))
+	if m.MaxBitrateBps != 0 {
+		i = encodeVarint(dAtA, i, uint64(m.MaxBitrateBps))
 		i--
 		dAtA[i] = 0x38
 	}
@@ -1467,10 +1467,12 @@ func (m *Layer) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
 		i--
 		dAtA[i] = 0x20
 	}
-	if m.VideoQuality != 0 {
-		i = encodeVarint(dAtA, i, uint64(m.VideoQuality))
+	if len(m.Rid) > 0 {
+		i -= len(m.Rid)
+		copy(dAtA[i:], m.Rid)
+		i = encodeVarint(dAtA, i, uint64(len(m.Rid)))
 		i--
-		dAtA[i] = 0x18
+		dAtA[i] = 0x1a
 	}
 	if m.RtxSsrc != 0 {
 		i -= 4
@@ -1517,26 +1519,14 @@ func (m *PublishOption) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
 		i -= len(m.unknownFields)
 		copy(dAtA[i:], m.unknownFields)
 	}
-	if len(m.ActiveVideoQualities) > 0 {
-		var pksize2 int
-		for _, num := range m.ActiveVideoQualities {
-			pksize2 += sov(uint64(num))
+	if len(m.ActiveRids) > 0 {
+		for iNdEx := len(m.ActiveRids) - 1; iNdEx >= 0; iNdEx-- {
+			i -= len(m.ActiveRids[iNdEx])
+			copy(dAtA[i:], m.ActiveRids[iNdEx])
+			i = encodeVarint(dAtA, i, uint64(len(m.ActiveRids[iNdEx])))
+			i--
+			dAtA[i] = 0x42
 		}
-		i -= pksize2
-		j1 := i
-		for _, num1 := range m.ActiveVideoQualities {
-			num := uint64(num1)
-			for num >= 1<<7 {
-				dAtA[j1] = uint8(uint64(num)&0x7f | 0x80)
-				num >>= 7
-				j1++
-			}
-			dAtA[j1] = uint8(num)
-			j1++
-		}
-		i = encodeVarint(dAtA, i, uint64(pksize2))
-		i--
-		dAtA[i] = 0x42
 	}
 	if m.Paused {
 		i--
@@ -1563,8 +1553,8 @@ func (m *PublishOption) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
 		i--
 		dAtA[i] = 0x20
 	}
-	if m.MaxBitrateKbps != 0 {
-		i = encodeVarint(dAtA, i, uint64(m.MaxBitrateKbps))
+	if m.MaxBitrateBps != 0 {
+		i = encodeVarint(dAtA, i, uint64(m.MaxBitrateBps))
 		i--
 		dAtA[i] = 0x18
 	}
@@ -1701,6 +1691,11 @@ func (m *TrackSubscription) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
 		i -= len(m.unknownFields)
 		copy(dAtA[i:], m.unknownFields)
 	}
+	if m.MaxFps != 0 {
+		i = encodeVarint(dAtA, i, uint64(m.MaxFps))
+		i--
+		dAtA[i] = 0x30
+	}
 	if m.Height != 0 {
 		i = encodeVarint(dAtA, i, uint64(m.Height))
 		i--
@@ -1711,10 +1706,12 @@ func (m *TrackSubscription) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
 		i--
 		dAtA[i] = 0x20
 	}
-	if m.VideoQuality != 0 {
-		i = encodeVarint(dAtA, i, uint64(m.VideoQuality))
+	if len(m.Rid) > 0 {
+		i -= len(m.Rid)
+		copy(dAtA[i:], m.Rid)
+		i = encodeVarint(dAtA, i, uint64(len(m.Rid)))
 		i--
-		dAtA[i] = 0x18
+		dAtA[i] = 0x1a
 	}
 	if m.TrackId != 0 {
 		i = encodeVarint(dAtA, i, uint64(m.TrackId))
@@ -2711,8 +2708,9 @@ func (m *Layer) SizeVT() (n int) {
 	if m.RtxSsrc != 0 {
 		n += 5
 	}
-	if m.VideoQuality != 0 {
-		n += 1 + sov(uint64(m.VideoQuality))
+	l = len(m.Rid)
+	if l > 0 {
+		n += 1 + l + sov(uint64(l))
 	}
 	if m.Width != 0 {
 		n += 1 + sov(uint64(m.Width))
@@ -2723,8 +2721,8 @@ func (m *Layer) SizeVT() (n int) {
 	if m.Fps != 0 {
 		n += 1 + sov(uint64(m.Fps))
 	}
-	if m.MaxBitrateKbps != 0 {
-		n += 1 + sov(uint64(m.MaxBitrateKbps))
+	if m.MaxBitrateBps != 0 {
+		n += 1 + sov(uint64(m.MaxBitrateBps))
 	}
 	if m.Inactive {
 		n += 2
@@ -2747,8 +2745,8 @@ func (m *PublishOption) SizeVT() (n int) {
 	if m.Codec != 0 {
 		n += 1 + sov(uint64(m.Codec))
 	}
-	if m.MaxBitrateKbps != 0 {
-		n += 1 + sov(uint64(m.MaxBitrateKbps))
+	if m.MaxBitrateBps != 0 {
+		n += 1 + sov(uint64(m.MaxBitrateBps))
 	}
 	if m.MaxWidth != 0 {
 		n += 1 + sov(uint64(m.MaxWidth))
@@ -2762,12 +2760,11 @@ func (m *PublishOption) SizeVT() (n int) {
 	if m.Paused {
 		n += 2
 	}
-	if len(m.ActiveVideoQualities) > 0 {
-		l = 0
-		for _, e := range m.ActiveVideoQualities {
-			l += sov(uint64(e))
+	if len(m.ActiveRids) > 0 {
+		for _, s := range m.ActiveRids {
+			l = len(s)
+			n += 1 + l + sov(uint64(l))
 		}
-		n += 1 + sov(uint64(l)) + l
 	}
 	if m.unknownFields != nil {
 		n += len(m.unknownFields)
@@ -2823,14 +2820,18 @@ func (m *TrackSubscription) SizeVT() (n int) {
 	if m.TrackId != 0 {
 		n += 1 + sov(uint64(m.TrackId))
 	}
-	if m.VideoQuality != 0 {
-		n += 1 + sov(uint64(m.VideoQuality))
+	l = len(m.Rid)
+	if l > 0 {
+		n += 1 + l + sov(uint64(l))
 	}
 	if m.Width != 0 {
 		n += 1 + sov(uint64(m.Width))
 	}
 	if m.Height != 0 {
 		n += 1 + sov(uint64(m.Height))
+	}
+	if m.MaxFps != 0 {
+		n += 1 + sov(uint64(m.MaxFps))
 	}
 	if m.unknownFields != nil {
 		n += len(m.unknownFields)
@@ -6251,10 +6252,10 @@ func (m *Layer) UnmarshalVT(dAtA []byte) error {
 			m.RtxSsrc = uint32(binary.LittleEndian.Uint32(dAtA[iNdEx:]))
 			iNdEx += 4
 		case 3:
-			if wireType != 0 {
-				return fmt.Errorf("proto: wrong wireType = %d for field VideoQuality", wireType)
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Rid", wireType)
 			}
-			m.VideoQuality = 0
+			var stringLen uint64
 			for shift := uint(0); ; shift += 7 {
 				if shift >= 64 {
 					return ErrIntOverflow
@@ -6264,11 +6265,24 @@ func (m *Layer) UnmarshalVT(dAtA []byte) error {
 				}
 				b := dAtA[iNdEx]
 				iNdEx++
-				m.VideoQuality |= VideoQuality(b&0x7F) << shift
+				stringLen |= uint64(b&0x7F) << shift
 				if b < 0x80 {
 					break
 				}
 			}
+			intStringLen := int(stringLen)
+			if intStringLen < 0 {
+				return ErrInvalidLength
+			}
+			postIndex := iNdEx + intStringLen
+			if postIndex < 0 {
+				return ErrInvalidLength
+			}
+			if postIndex > l {
+				return io.ErrUnexpectedEOF
+			}
+			m.Rid = string(dAtA[iNdEx:postIndex])
+			iNdEx = postIndex
 		case 4:
 			if wireType != 0 {
 				return fmt.Errorf("proto: wrong wireType = %d for field Width", wireType)
@@ -6328,9 +6342,9 @@ func (m *Layer) UnmarshalVT(dAtA []byte) error {
 			}
 		case 7:
 			if wireType != 0 {
-				return fmt.Errorf("proto: wrong wireType = %d for field MaxBitrateKbps", wireType)
+				return fmt.Errorf("proto: wrong wireType = %d for field MaxBitrateBps", wireType)
 			}
-			m.MaxBitrateKbps = 0
+			m.MaxBitrateBps = 0
 			for shift := uint(0); ; shift += 7 {
 				if shift >= 64 {
 					return ErrIntOverflow
@@ -6340,7 +6354,7 @@ func (m *Layer) UnmarshalVT(dAtA []byte) error {
 				}
 				b := dAtA[iNdEx]
 				iNdEx++
-				m.MaxBitrateKbps |= uint32(b&0x7F) << shift
+				m.MaxBitrateBps |= uint32(b&0x7F) << shift
 				if b < 0x80 {
 					break
 				}
@@ -6456,9 +6470,9 @@ func (m *PublishOption) UnmarshalVT(dAtA []byte) error {
 			}
 		case 3:
 			if wireType != 0 {
-				return fmt.Errorf("proto: wrong wireType = %d for field MaxBitrateKbps", wireType)
+				return fmt.Errorf("proto: wrong wireType = %d for field MaxBitrateBps", wireType)
 			}
-			m.MaxBitrateKbps = 0
+			m.MaxBitrateBps = 0
 			for shift := uint(0); ; shift += 7 {
 				if shift >= 64 {
 					return ErrIntOverflow
@@ -6468,7 +6482,7 @@ func (m *PublishOption) UnmarshalVT(dAtA []byte) error {
 				}
 				b := dAtA[iNdEx]
 				iNdEx++
-				m.MaxBitrateKbps |= uint32(b&0x7F) << shift
+				m.MaxBitrateBps |= uint32(b&0x7F) << shift
 				if b < 0x80 {
 					break
 				}
@@ -6551,74 +6565,37 @@ func (m *PublishOption) UnmarshalVT(dAtA []byte) error {
 			}
 			m.Paused = bool(v != 0)
 		case 8:
-			if wireType == 0 {
-				var v VideoQuality
-				for shift := uint(0); ; shift += 7 {
-					if shift >= 64 {
-						return ErrIntOverflow
-					}
-					if iNdEx >= l {
-						return io.ErrUnexpectedEOF
-					}
-					b := dAtA[iNdEx]
-					iNdEx++
-					v |= VideoQuality(b&0x7F) << shift
-					if b < 0x80 {
-						break
-					}
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field ActiveRids", wireType)
+			}
+			var stringLen uint64
+			for shift := uint(0); ; shift += 7 {
+				if shift >= 64 {
+					return ErrIntOverflow
 				}
-				m.ActiveVideoQualities = append(m.ActiveVideoQualities, v)
-			} else if wireType == 2 {
-				var packedLen int
-				for shift := uint(0); ; shift += 7 {
-					if shift >= 64 {
-						return ErrIntOverflow
-					}
-					if iNdEx >= l {
-						return io.ErrUnexpectedEOF
-					}
-					b := dAtA[iNdEx]
-					iNdEx++
-					packedLen |= int(b&0x7F) << shift
-					if b < 0x80 {
-						break
-					}
-				}
-				if packedLen < 0 {
-					return ErrInvalidLength
-				}
-				postIndex := iNdEx + packedLen
-				if postIndex < 0 {
-					return ErrInvalidLength
-				}
-				if postIndex > l {
+				if iNdEx >= l {
 					return io.ErrUnexpectedEOF
 				}
-				var elementCount int
-				if elementCount != 0 && len(m.ActiveVideoQualities) == 0 {
-					m.ActiveVideoQualities = make([]VideoQuality, 0, elementCount)
+				b := dAtA[iNdEx]
+				iNdEx++
+				stringLen |= uint64(b&0x7F) << shift
+				if b < 0x80 {
+					break
 				}
-				for iNdEx < postIndex {
-					var v VideoQuality
-					for shift := uint(0); ; shift += 7 {
-						if shift >= 64 {
-							return ErrIntOverflow
-						}
-						if iNdEx >= l {
-							return io.ErrUnexpectedEOF
-						}
-						b := dAtA[iNdEx]
-						iNdEx++
-						v |= VideoQuality(b&0x7F) << shift
-						if b < 0x80 {
-							break
-						}
-					}
-					m.ActiveVideoQualities = append(m.ActiveVideoQualities, v)
-				}
-			} else {
-				return fmt.Errorf("proto: wrong wireType = %d for field ActiveVideoQualities", wireType)
 			}
+			intStringLen := int(stringLen)
+			if intStringLen < 0 {
+				return ErrInvalidLength
+			}
+			postIndex := iNdEx + intStringLen
+			if postIndex < 0 {
+				return ErrInvalidLength
+			}
+			if postIndex > l {
+				return io.ErrUnexpectedEOF
+			}
+			m.ActiveRids = append(m.ActiveRids, string(dAtA[iNdEx:postIndex]))
+			iNdEx = postIndex
 		default:
 			iNdEx = preIndex
 			skippy, err := skip(dAtA[iNdEx:])
@@ -6879,10 +6856,10 @@ func (m *TrackSubscription) UnmarshalVT(dAtA []byte) error {
 				}
 			}
 		case 3:
-			if wireType != 0 {
-				return fmt.Errorf("proto: wrong wireType = %d for field VideoQuality", wireType)
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Rid", wireType)
 			}
-			m.VideoQuality = 0
+			var stringLen uint64
 			for shift := uint(0); ; shift += 7 {
 				if shift >= 64 {
 					return ErrIntOverflow
@@ -6892,11 +6869,24 @@ func (m *TrackSubscription) UnmarshalVT(dAtA []byte) error {
 				}
 				b := dAtA[iNdEx]
 				iNdEx++
-				m.VideoQuality |= VideoQuality(b&0x7F) << shift
+				stringLen |= uint64(b&0x7F) << shift
 				if b < 0x80 {
 					break
 				}
 			}
+			intStringLen := int(stringLen)
+			if intStringLen < 0 {
+				return ErrInvalidLength
+			}
+			postIndex := iNdEx + intStringLen
+			if postIndex < 0 {
+				return ErrInvalidLength
+			}
+			if postIndex > l {
+				return io.ErrUnexpectedEOF
+			}
+			m.Rid = string(dAtA[iNdEx:postIndex])
+			iNdEx = postIndex
 		case 4:
 			if wireType != 0 {
 				return fmt.Errorf("proto: wrong wireType = %d for field Width", wireType)
@@ -6931,6 +6921,25 @@ func (m *TrackSubscription) UnmarshalVT(dAtA []byte) error {
 				b := dAtA[iNdEx]
 				iNdEx++
 				m.Height |= uint32(b&0x7F) << shift
+				if b < 0x80 {
+					break
+				}
+			}
+		case 6:
+			if wireType != 0 {
+				return fmt.Errorf("proto: wrong wireType = %d for field MaxFps", wireType)
+			}
+			m.MaxFps = 0
+			for shift := uint(0); ; shift += 7 {
+				if shift >= 64 {
+					return ErrIntOverflow
+				}
+				if iNdEx >= l {
+					return io.ErrUnexpectedEOF
+				}
+				b := dAtA[iNdEx]
+				iNdEx++
+				m.MaxFps |= uint32(b&0x7F) << shift
 				if b < 0x80 {
 					break
 				}
