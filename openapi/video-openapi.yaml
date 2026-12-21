@@ -3803,6 +3803,13 @@ components:
             is unknown, e.g. for transcriptions made before this field existed.
           type: string
           x-stream-index: "006"
+        model:
+          title: 'The transcription model that made this transcription: video-transcribe-1
+            or video-transcribe-2. A translation has the model of the call''s transcription.
+            Not set for transcriptions made before this field existed, or when the
+            model is not known.'
+          type: string
+          x-stream-index: "008"
         session_id:
           title: The session ID of the transcription.
           type: string
@@ -4013,6 +4020,47 @@ components:
       - created_at
       - updated_at
       title: CallTypeResponse
+      type: object
+    CallTypeSessionCounts:
+      description: One call type's call session counts over the window
+      properties:
+        broadcast_like_sessions:
+          description: 'Sessions that look like a broadcast: at least one publisher,
+            at least three participants, and no more publishers than half of the participants'
+          format: int64
+          title: Broadcast-like sessions
+          type: integer
+          x-stream-index: "003"
+        call_type:
+          description: The call type name
+          title: Call type
+          type: string
+          x-stream-index: "001"
+        days_with_sessions:
+          description: Number of UTC days in the window with at least one session
+          format: int32
+          title: Days with sessions
+          type: integer
+          x-stream-index: "005"
+        max_daily_sessions:
+          description: Sessions of the busiest single UTC day in the window
+          format: int64
+          title: Max daily sessions
+          type: integer
+          x-stream-index: "004"
+        sessions:
+          description: Call sessions that ended in the window
+          format: int64
+          title: Sessions
+          type: integer
+          x-stream-index: "002"
+      required:
+      - call_type
+      - sessions
+      - broadcast_like_sessions
+      - max_daily_sessions
+      - days_with_sessions
+      title: CallTypeSessionCounts
       type: object
     CallUpdatedEvent:
       description: |-
@@ -5941,6 +5989,49 @@ components:
       - updated_at
       - duration
       title: GetCallTypeResponse
+      type: object
+    GetCallTypeSessionCountsResponse:
+      description: The app's call types with their call session counts over the last
+        30 UTC days
+      nullable: true
+      properties:
+        call_types:
+          description: Every call type of the app, built-in ones included, plus any
+            other call type with sessions in the window. Sorted by sessions, most
+            first
+          items:
+            $ref: '#/components/schemas/CallTypeSessionCounts'
+          title: Call types
+          type: array
+          x-stream-index: "005"
+        counted_days:
+          description: How many days of the window have been counted. Counts run once
+            a day after the day closes, so 0 means no counts yet and a call type's
+            zeros only mean no sessions for the days counted
+          format: int32
+          title: Counted days
+          type: integer
+          x-stream-index: "004"
+        duration:
+          type: string
+          x-stream-index: "001.001"
+        first_day:
+          description: First UTC day of the window, YYYY-MM-DD
+          title: First day
+          type: string
+          x-stream-index: "002"
+        last_day:
+          description: Last UTC day of the window (yesterday), YYYY-MM-DD
+          title: Last day
+          type: string
+          x-stream-index: "003"
+      required:
+      - duration
+      - first_day
+      - last_day
+      - counted_days
+      - call_types
+      title: GetCallTypeSessionCountsResponse
       type: object
     GetDailyDigestResponse:
       description: Basic response information
@@ -13901,7 +13992,7 @@ components:
       type: apiKey
 info:
   title: Stream API
-  version: v242.6.0
+  version: v242.6.1
   x-stream-breaking-change-lines:
     AI-1473 (2026-10-20):
       go:
@@ -19286,6 +19377,33 @@ paths:
                 $ref: '#/components/schemas/APIError'
           description: Too many requests
       summary: Query Aggregate call Stats
+      tags:
+      - product:video
+  /video/stats/call_type_session_counts:
+    get:
+      description: |
+        Returns the app's call types, built-in ones included, with the number of call sessions that ended on each of the last 30 UTC days summed per call type: all sessions, broadcast-like sessions, the busiest day and the number of days with sessions. Counts are made once a day after the UTC day closes; counted_days says how many days of the window are counted.
+      operationId: GetCallTypeSessionCounts
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GetCallTypeSessionCountsResponse'
+          description: GetCallTypeSessionCountsResponse
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Bad request
+        "429":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Too many requests
+      summary: Get call session counts per call type
       tags:
       - product:video
   /video/stats/daily_digest:
