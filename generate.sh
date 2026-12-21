@@ -37,6 +37,7 @@ CLIENT_SDK_PROTO_DIRS=$(cat << EOF
 $PB/video/sfu/models
 $PB/video/sfu/event
 $PB/video/sfu/signal_rpc
+$PB/video/sfu/qcs1
 $PB/video/sfu
 EOF
     )
