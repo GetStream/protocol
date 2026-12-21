@@ -3,10 +3,12 @@
 // WebSocket fallback when UDP is blocked.
 //
 // Channel contract:
-// - One reliable, ordered channel for SfuRequest and SfuEvent.
-// - One optional unreliable channel (FlowControl) for ephemeral SfuRequest and
-//   SfuEvent messages (such as LiveState), falling back to the reliable channel
-//   when unavailable.
+// - One reliable, ordered channel (ReliableConn) for all state and control
+//   messages: Attach, Attached, CallState, Publish, Subscribe, Directives,
+//   Migrate, and Close.
+// - One optional unreliable, drop-oldest channel (FlowEphemeral) for ephemeral
+//   messages where newer ticks supersede older ones (such as LiveState),
+//   falling back to the reliable channel when unavailable.
 //
 // Packet framing, RTCP, stats, keepalives, and congestion control belong to the
 // underlying transport layer. Signaling carries only track, encoding, and layer
