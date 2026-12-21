@@ -15,8 +15,8 @@
 // SSRC bindings and materialized call state.
 //
 // ID convention:
-// - 0 is reserved as unset/invalid for participant_id, track_id, epoch,
-//   generation, and LiveState.seq. Valid values are always >= 1.
+// - 0 is reserved as unset/invalid for participant_id, track_id, receiver_id,
+//   epoch, generation, and LiveState.seq. Valid values are always >= 1.
 // - participant_id must fit in 24 bits (1..16777215) because
 //   LiveState.participant_states packs it in the upper 24 bits.
 // - version may be 0 before the first call mutation.
@@ -320,6 +320,9 @@ message PublishOption {
   // Simulcast layer RIDs the publisher should keep active (empty means all
   // configured layers are active).
   repeated string active_rids = 8;
+  // Optional target track_id. 0 applies as the default for track_type;
+  // a non-zero track_id overrides the default for that specific track.
+  uint32 track_id = 9;
 }
 
 // Publish is declarative: it carries the client's full desired uplink track set.
@@ -352,7 +355,9 @@ message Directives {
   CallGrants grants = 1;
   PublishOptionList publish_options = 2;
   repeated RemoteMute remote_mutes = 3;
-  repeated InboundTrackState inbound_states = 4;
+  // Materialized downlink receiver bindings (snapshot or incremental delta).
+  // Absent leaves current inbound bindings unchanged.
+  InboundTracks inbound_tracks = 4;
   // Optional rotated resume token sent proactively before resume_ttl_seconds
   // expires.
   bytes resume_token = 5;
@@ -364,10 +369,33 @@ message RemoteMute {
   TrackUnpublishReason reason = 2;
 }
 
-message InboundTrackState {
-  uint32 participant_id = 1;
-  uint32 track_id = 2;
-  bool paused = 3;
+// InboundTracks delivers snapshot or incremental delta updates for the
+// subscriber's downlink receiver bindings.
+// - Absent on Directives: leaves current bindings unchanged.
+// - is_snapshot = true: replaces the full receiver table (empty clears all).
+// - is_snapshot = false: upserts tracks by receiver_id and removes
+//   removed_receiver_ids.
+message InboundTracks {
+  bool is_snapshot = 1;
+  repeated InboundTrack tracks = 2;
+  repeated uint32 removed_receiver_ids = 3;
+}
+
+// InboundTrack binds one subscriber-scoped downlink receiver slot
+// (receiver_id >= 1) to a publisher's (participant_id, track_id).
+// Reassigning receiver_id to a different (participant_id, track_id) remaps
+// the receiver in place without renegotiation (WebRTC pooled transceivers
+// mapped 1:1 to mid, or QUIC pooled decoders / SSRC-rewritten forwarders).
+message InboundTrack {
+  // Subscriber-scoped receiver slot ID (>= 1).
+  uint32 receiver_id = 1;
+  uint32 participant_id = 2;
+  uint32 track_id = 3;
+  bool paused = 4;
+  // Optional SFU-assigned downstream SSRC and RTX SSRC when the SFU
+  // rewrites or pools SSRCs (0 = publisher Layer.ssrc from CallState).
+  fixed32 ssrc = 5;
+  fixed32 rtx_ssrc = 6;
 }
 
 // Migrate instructs the client to perform a make-before-break handover to url
