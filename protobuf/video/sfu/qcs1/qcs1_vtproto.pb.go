@@ -1270,6 +1270,18 @@ func (m *Track) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
 		i -= len(m.unknownFields)
 		copy(dAtA[i:], m.unknownFields)
 	}
+	if len(m.Layers) > 0 {
+		for iNdEx := len(m.Layers) - 1; iNdEx >= 0; iNdEx-- {
+			size, err := m.Layers[iNdEx].MarshalToSizedBufferVT(dAtA[:i])
+			if err != nil {
+				return 0, err
+			}
+			i -= size
+			i = encodeVarint(dAtA, i, uint64(size))
+			i--
+			dAtA[i] = 0x32
+		}
+	}
 	if len(m.Encodings) > 0 {
 		for iNdEx := len(m.Encodings) - 1; iNdEx >= 0; iNdEx-- {
 			size, err := m.Encodings[iNdEx].MarshalToSizedBufferVT(dAtA[:i])
@@ -1345,36 +1357,12 @@ func (m *Encoding) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
 		i -= len(m.unknownFields)
 		copy(dAtA[i:], m.unknownFields)
 	}
-	if m.RtxPayloadType != 0 {
-		i = encodeVarint(dAtA, i, uint64(m.RtxPayloadType))
+	if len(m.Fmtp) > 0 {
+		i -= len(m.Fmtp)
+		copy(dAtA[i:], m.Fmtp)
+		i = encodeVarint(dAtA, i, uint64(len(m.Fmtp)))
 		i--
-		dAtA[i] = 0x68
-	}
-	if m.RtxSsrc != 0 {
-		i -= 4
-		binary.LittleEndian.PutUint32(dAtA[i:], uint32(m.RtxSsrc))
-		i--
-		dAtA[i] = 0x65
-	}
-	if m.VideoQuality != 0 {
-		i = encodeVarint(dAtA, i, uint64(m.VideoQuality))
-		i--
-		dAtA[i] = 0x58
-	}
-	if m.Fps != 0 {
-		i = encodeVarint(dAtA, i, uint64(m.Fps))
-		i--
-		dAtA[i] = 0x50
-	}
-	if m.Height != 0 {
-		i = encodeVarint(dAtA, i, uint64(m.Height))
-		i--
-		dAtA[i] = 0x48
-	}
-	if m.Width != 0 {
-		i = encodeVarint(dAtA, i, uint64(m.Width))
-		i--
-		dAtA[i] = 0x40
+		dAtA[i] = 0x42
 	}
 	if m.Dtx {
 		i--
@@ -1391,26 +1379,20 @@ func (m *Encoding) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
 		i--
 		dAtA[i] = 0x30
 	}
-	if m.MaxBitrateKbps != 0 {
-		i = encodeVarint(dAtA, i, uint64(m.MaxBitrateKbps))
+	if m.ClockRate != 0 {
+		i = encodeVarint(dAtA, i, uint64(m.ClockRate))
 		i--
 		dAtA[i] = 0x28
 	}
-	if m.Inactive {
-		i--
-		if m.Inactive {
-			dAtA[i] = 1
-		} else {
-			dAtA[i] = 0
-		}
+	if m.RedPayloadType != 0 {
+		i = encodeVarint(dAtA, i, uint64(m.RedPayloadType))
 		i--
 		dAtA[i] = 0x20
 	}
-	if m.Ssrc != 0 {
-		i -= 4
-		binary.LittleEndian.PutUint32(dAtA[i:], uint32(m.Ssrc))
+	if m.RtxPayloadType != 0 {
+		i = encodeVarint(dAtA, i, uint64(m.RtxPayloadType))
 		i--
-		dAtA[i] = 0x1d
+		dAtA[i] = 0x18
 	}
 	if m.PayloadType != 0 {
 		i = encodeVarint(dAtA, i, uint64(m.PayloadType))
@@ -1421,6 +1403,86 @@ func (m *Encoding) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
 		i = encodeVarint(dAtA, i, uint64(m.Codec))
 		i--
 		dAtA[i] = 0x8
+	}
+	return len(dAtA) - i, nil
+}
+
+func (m *Layer) MarshalVT() (dAtA []byte, err error) {
+	if m == nil {
+		return nil, nil
+	}
+	size := m.SizeVT()
+	dAtA = make([]byte, size)
+	n, err := m.MarshalToSizedBufferVT(dAtA[:size])
+	if err != nil {
+		return nil, err
+	}
+	return dAtA[:n], nil
+}
+
+func (m *Layer) MarshalToVT(dAtA []byte) (int, error) {
+	size := m.SizeVT()
+	return m.MarshalToSizedBufferVT(dAtA[:size])
+}
+
+func (m *Layer) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
+	if m == nil {
+		return 0, nil
+	}
+	i := len(dAtA)
+	_ = i
+	var l int
+	_ = l
+	if m.unknownFields != nil {
+		i -= len(m.unknownFields)
+		copy(dAtA[i:], m.unknownFields)
+	}
+	if m.Inactive {
+		i--
+		if m.Inactive {
+			dAtA[i] = 1
+		} else {
+			dAtA[i] = 0
+		}
+		i--
+		dAtA[i] = 0x40
+	}
+	if m.MaxBitrateKbps != 0 {
+		i = encodeVarint(dAtA, i, uint64(m.MaxBitrateKbps))
+		i--
+		dAtA[i] = 0x38
+	}
+	if m.Fps != 0 {
+		i = encodeVarint(dAtA, i, uint64(m.Fps))
+		i--
+		dAtA[i] = 0x30
+	}
+	if m.Height != 0 {
+		i = encodeVarint(dAtA, i, uint64(m.Height))
+		i--
+		dAtA[i] = 0x28
+	}
+	if m.Width != 0 {
+		i = encodeVarint(dAtA, i, uint64(m.Width))
+		i--
+		dAtA[i] = 0x20
+	}
+	if m.VideoQuality != 0 {
+		i = encodeVarint(dAtA, i, uint64(m.VideoQuality))
+		i--
+		dAtA[i] = 0x18
+	}
+	if m.RtxSsrc != 0 {
+		i -= 4
+		binary.LittleEndian.PutUint32(dAtA[i:], uint32(m.RtxSsrc))
+		i--
+		dAtA[i] = 0x15
+	}
+	if m.Ssrc != 0 {
+		i -= 4
+		binary.LittleEndian.PutUint32(dAtA[i:], uint32(m.Ssrc))
+		i--
+		dAtA[i] = 0xd
 	}
 	return len(dAtA) - i, nil
 }
@@ -2588,6 +2650,12 @@ func (m *Track) SizeVT() (n int) {
 			n += 1 + l + sov(uint64(l))
 		}
 	}
+	if len(m.Layers) > 0 {
+		for _, e := range m.Layers {
+			l = e.SizeVT()
+			n += 1 + l + sov(uint64(l))
+		}
+	}
 	if m.unknownFields != nil {
 		n += len(m.unknownFields)
 	}
@@ -2606,20 +2674,45 @@ func (m *Encoding) SizeVT() (n int) {
 	if m.PayloadType != 0 {
 		n += 1 + sov(uint64(m.PayloadType))
 	}
-	if m.Ssrc != 0 {
-		n += 5
+	if m.RtxPayloadType != 0 {
+		n += 1 + sov(uint64(m.RtxPayloadType))
 	}
-	if m.Inactive {
-		n += 2
+	if m.RedPayloadType != 0 {
+		n += 1 + sov(uint64(m.RedPayloadType))
 	}
-	if m.MaxBitrateKbps != 0 {
-		n += 1 + sov(uint64(m.MaxBitrateKbps))
+	if m.ClockRate != 0 {
+		n += 1 + sov(uint64(m.ClockRate))
 	}
 	if m.Channels != 0 {
 		n += 1 + sov(uint64(m.Channels))
 	}
 	if m.Dtx {
 		n += 2
+	}
+	l = len(m.Fmtp)
+	if l > 0 {
+		n += 1 + l + sov(uint64(l))
+	}
+	if m.unknownFields != nil {
+		n += len(m.unknownFields)
+	}
+	return n
+}
+
+func (m *Layer) SizeVT() (n int) {
+	if m == nil {
+		return 0
+	}
+	var l int
+	_ = l
+	if m.Ssrc != 0 {
+		n += 5
+	}
+	if m.RtxSsrc != 0 {
+		n += 5
+	}
+	if m.VideoQuality != 0 {
+		n += 1 + sov(uint64(m.VideoQuality))
 	}
 	if m.Width != 0 {
 		n += 1 + sov(uint64(m.Width))
@@ -2630,14 +2723,11 @@ func (m *Encoding) SizeVT() (n int) {
 	if m.Fps != 0 {
 		n += 1 + sov(uint64(m.Fps))
 	}
-	if m.VideoQuality != 0 {
-		n += 1 + sov(uint64(m.VideoQuality))
+	if m.MaxBitrateKbps != 0 {
+		n += 1 + sov(uint64(m.MaxBitrateKbps))
 	}
-	if m.RtxSsrc != 0 {
-		n += 5
-	}
-	if m.RtxPayloadType != 0 {
-		n += 1 + sov(uint64(m.RtxPayloadType))
+	if m.Inactive {
+		n += 2
 	}
 	if m.unknownFields != nil {
 		n += len(m.unknownFields)
@@ -5838,6 +5928,40 @@ func (m *Track) UnmarshalVT(dAtA []byte) error {
 				return err
 			}
 			iNdEx = postIndex
+		case 6:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Layers", wireType)
+			}
+			var msglen int
+			for shift := uint(0); ; shift += 7 {
+				if shift >= 64 {
+					return ErrIntOverflow
+				}
+				if iNdEx >= l {
+					return io.ErrUnexpectedEOF
+				}
+				b := dAtA[iNdEx]
+				iNdEx++
+				msglen |= int(b&0x7F) << shift
+				if b < 0x80 {
+					break
+				}
+			}
+			if msglen < 0 {
+				return ErrInvalidLength
+			}
+			postIndex := iNdEx + msglen
+			if postIndex < 0 {
+				return ErrInvalidLength
+			}
+			if postIndex > l {
+				return io.ErrUnexpectedEOF
+			}
+			m.Layers = append(m.Layers, &Layer{})
+			if err := m.Layers[len(m.Layers)-1].UnmarshalVT(dAtA[iNdEx:postIndex]); err != nil {
+				return err
+			}
+			iNdEx = postIndex
 		default:
 			iNdEx = preIndex
 			skippy, err := skip(dAtA[iNdEx:])
@@ -5928,20 +6052,10 @@ func (m *Encoding) UnmarshalVT(dAtA []byte) error {
 				}
 			}
 		case 3:
-			if wireType != 5 {
-				return fmt.Errorf("proto: wrong wireType = %d for field Ssrc", wireType)
-			}
-			m.Ssrc = 0
-			if (iNdEx + 4) > l {
-				return io.ErrUnexpectedEOF
-			}
-			m.Ssrc = uint32(binary.LittleEndian.Uint32(dAtA[iNdEx:]))
-			iNdEx += 4
-		case 4:
 			if wireType != 0 {
-				return fmt.Errorf("proto: wrong wireType = %d for field Inactive", wireType)
+				return fmt.Errorf("proto: wrong wireType = %d for field RtxPayloadType", wireType)
 			}
-			var v int
+			m.RtxPayloadType = 0
 			for shift := uint(0); ; shift += 7 {
 				if shift >= 64 {
 					return ErrIntOverflow
@@ -5951,17 +6065,16 @@ func (m *Encoding) UnmarshalVT(dAtA []byte) error {
 				}
 				b := dAtA[iNdEx]
 				iNdEx++
-				v |= int(b&0x7F) << shift
+				m.RtxPayloadType |= uint32(b&0x7F) << shift
 				if b < 0x80 {
 					break
 				}
 			}
-			m.Inactive = bool(v != 0)
-		case 5:
+		case 4:
 			if wireType != 0 {
-				return fmt.Errorf("proto: wrong wireType = %d for field MaxBitrateKbps", wireType)
+				return fmt.Errorf("proto: wrong wireType = %d for field RedPayloadType", wireType)
 			}
-			m.MaxBitrateKbps = 0
+			m.RedPayloadType = 0
 			for shift := uint(0); ; shift += 7 {
 				if shift >= 64 {
 					return ErrIntOverflow
@@ -5971,7 +6084,26 @@ func (m *Encoding) UnmarshalVT(dAtA []byte) error {
 				}
 				b := dAtA[iNdEx]
 				iNdEx++
-				m.MaxBitrateKbps |= uint32(b&0x7F) << shift
+				m.RedPayloadType |= uint32(b&0x7F) << shift
+				if b < 0x80 {
+					break
+				}
+			}
+		case 5:
+			if wireType != 0 {
+				return fmt.Errorf("proto: wrong wireType = %d for field ClockRate", wireType)
+			}
+			m.ClockRate = 0
+			for shift := uint(0); ; shift += 7 {
+				if shift >= 64 {
+					return ErrIntOverflow
+				}
+				if iNdEx >= l {
+					return io.ErrUnexpectedEOF
+				}
+				b := dAtA[iNdEx]
+				iNdEx++
+				m.ClockRate |= uint32(b&0x7F) << shift
 				if b < 0x80 {
 					break
 				}
@@ -6016,10 +6148,10 @@ func (m *Encoding) UnmarshalVT(dAtA []byte) error {
 			}
 			m.Dtx = bool(v != 0)
 		case 8:
-			if wireType != 0 {
-				return fmt.Errorf("proto: wrong wireType = %d for field Width", wireType)
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Fmtp", wireType)
 			}
-			m.Width = 0
+			var stringLen uint64
 			for shift := uint(0); ; shift += 7 {
 				if shift >= 64 {
 					return ErrIntOverflow
@@ -6029,50 +6161,96 @@ func (m *Encoding) UnmarshalVT(dAtA []byte) error {
 				}
 				b := dAtA[iNdEx]
 				iNdEx++
-				m.Width |= uint32(b&0x7F) << shift
+				stringLen |= uint64(b&0x7F) << shift
 				if b < 0x80 {
 					break
 				}
 			}
-		case 9:
-			if wireType != 0 {
-				return fmt.Errorf("proto: wrong wireType = %d for field Height", wireType)
+			intStringLen := int(stringLen)
+			if intStringLen < 0 {
+				return ErrInvalidLength
 			}
-			m.Height = 0
-			for shift := uint(0); ; shift += 7 {
-				if shift >= 64 {
-					return ErrIntOverflow
-				}
-				if iNdEx >= l {
-					return io.ErrUnexpectedEOF
-				}
-				b := dAtA[iNdEx]
-				iNdEx++
-				m.Height |= uint32(b&0x7F) << shift
-				if b < 0x80 {
-					break
-				}
+			postIndex := iNdEx + intStringLen
+			if postIndex < 0 {
+				return ErrInvalidLength
 			}
-		case 10:
-			if wireType != 0 {
-				return fmt.Errorf("proto: wrong wireType = %d for field Fps", wireType)
+			if postIndex > l {
+				return io.ErrUnexpectedEOF
 			}
-			m.Fps = 0
-			for shift := uint(0); ; shift += 7 {
-				if shift >= 64 {
-					return ErrIntOverflow
-				}
-				if iNdEx >= l {
-					return io.ErrUnexpectedEOF
-				}
-				b := dAtA[iNdEx]
-				iNdEx++
-				m.Fps |= uint32(b&0x7F) << shift
-				if b < 0x80 {
-					break
-				}
+			m.Fmtp = string(dAtA[iNdEx:postIndex])
+			iNdEx = postIndex
+		default:
+			iNdEx = preIndex
+			skippy, err := skip(dAtA[iNdEx:])
+			if err != nil {
+				return err
 			}
-		case 11:
+			if (skippy < 0) || (iNdEx+skippy) < 0 {
+				return ErrInvalidLength
+			}
+			if (iNdEx + skippy) > l {
+				return io.ErrUnexpectedEOF
+			}
+			m.unknownFields = append(m.unknownFields, dAtA[iNdEx:iNdEx+skippy]...)
+			iNdEx += skippy
+		}
+	}
+
+	if iNdEx > l {
+		return io.ErrUnexpectedEOF
+	}
+	return nil
+}
+func (m *Layer) UnmarshalVT(dAtA []byte) error {
+	l := len(dAtA)
+	iNdEx := 0
+	for iNdEx < l {
+		preIndex := iNdEx
+		var wire uint64
+		for shift := uint(0); ; shift += 7 {
+			if shift >= 64 {
+				return ErrIntOverflow
+			}
+			if iNdEx >= l {
+				return io.ErrUnexpectedEOF
+			}
+			b := dAtA[iNdEx]
+			iNdEx++
+			wire |= uint64(b&0x7F) << shift
+			if b < 0x80 {
+				break
+			}
+		}
+		fieldNum := int32(wire >> 3)
+		wireType := int(wire & 0x7)
+		if wireType == 4 {
+			return fmt.Errorf("proto: Layer: wiretype end group for non-group")
+		}
+		if fieldNum <= 0 {
+			return fmt.Errorf("proto: Layer: illegal tag %d (wire type %d)", fieldNum, wire)
+		}
+		switch fieldNum {
+		case 1:
+			if wireType != 5 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Ssrc", wireType)
+			}
+			m.Ssrc = 0
+			if (iNdEx + 4) > l {
+				return io.ErrUnexpectedEOF
+			}
+			m.Ssrc = uint32(binary.LittleEndian.Uint32(dAtA[iNdEx:]))
+			iNdEx += 4
+		case 2:
+			if wireType != 5 {
+				return fmt.Errorf("proto: wrong wireType = %d for field RtxSsrc", wireType)
+			}
+			m.RtxSsrc = 0
+			if (iNdEx + 4) > l {
+				return io.ErrUnexpectedEOF
+			}
+			m.RtxSsrc = uint32(binary.LittleEndian.Uint32(dAtA[iNdEx:]))
+			iNdEx += 4
+		case 3:
 			if wireType != 0 {
 				return fmt.Errorf("proto: wrong wireType = %d for field VideoQuality", wireType)
 			}
@@ -6091,21 +6269,11 @@ func (m *Encoding) UnmarshalVT(dAtA []byte) error {
 					break
 				}
 			}
-		case 12:
-			if wireType != 5 {
-				return fmt.Errorf("proto: wrong wireType = %d for field RtxSsrc", wireType)
-			}
-			m.RtxSsrc = 0
-			if (iNdEx + 4) > l {
-				return io.ErrUnexpectedEOF
-			}
-			m.RtxSsrc = uint32(binary.LittleEndian.Uint32(dAtA[iNdEx:]))
-			iNdEx += 4
-		case 13:
+		case 4:
 			if wireType != 0 {
-				return fmt.Errorf("proto: wrong wireType = %d for field RtxPayloadType", wireType)
+				return fmt.Errorf("proto: wrong wireType = %d for field Width", wireType)
 			}
-			m.RtxPayloadType = 0
+			m.Width = 0
 			for shift := uint(0); ; shift += 7 {
 				if shift >= 64 {
 					return ErrIntOverflow
@@ -6115,11 +6283,88 @@ func (m *Encoding) UnmarshalVT(dAtA []byte) error {
 				}
 				b := dAtA[iNdEx]
 				iNdEx++
-				m.RtxPayloadType |= uint32(b&0x7F) << shift
+				m.Width |= uint32(b&0x7F) << shift
 				if b < 0x80 {
 					break
 				}
 			}
+		case 5:
+			if wireType != 0 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Height", wireType)
+			}
+			m.Height = 0
+			for shift := uint(0); ; shift += 7 {
+				if shift >= 64 {
+					return ErrIntOverflow
+				}
+				if iNdEx >= l {
+					return io.ErrUnexpectedEOF
+				}
+				b := dAtA[iNdEx]
+				iNdEx++
+				m.Height |= uint32(b&0x7F) << shift
+				if b < 0x80 {
+					break
+				}
+			}
+		case 6:
+			if wireType != 0 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Fps", wireType)
+			}
+			m.Fps = 0
+			for shift := uint(0); ; shift += 7 {
+				if shift >= 64 {
+					return ErrIntOverflow
+				}
+				if iNdEx >= l {
+					return io.ErrUnexpectedEOF
+				}
+				b := dAtA[iNdEx]
+				iNdEx++
+				m.Fps |= uint32(b&0x7F) << shift
+				if b < 0x80 {
+					break
+				}
+			}
+		case 7:
+			if wireType != 0 {
+				return fmt.Errorf("proto: wrong wireType = %d for field MaxBitrateKbps", wireType)
+			}
+			m.MaxBitrateKbps = 0
+			for shift := uint(0); ; shift += 7 {
+				if shift >= 64 {
+					return ErrIntOverflow
+				}
+				if iNdEx >= l {
+					return io.ErrUnexpectedEOF
+				}
+				b := dAtA[iNdEx]
+				iNdEx++
+				m.MaxBitrateKbps |= uint32(b&0x7F) << shift
+				if b < 0x80 {
+					break
+				}
+			}
+		case 8:
+			if wireType != 0 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Inactive", wireType)
+			}
+			var v int
+			for shift := uint(0); ; shift += 7 {
+				if shift >= 64 {
+					return ErrIntOverflow
+				}
+				if iNdEx >= l {
+					return io.ErrUnexpectedEOF
+				}
+				b := dAtA[iNdEx]
+				iNdEx++
+				v |= int(b&0x7F) << shift
+				if b < 0x80 {
+					break
+				}
+			}
+			m.Inactive = bool(v != 0)
 		default:
 			iNdEx = preIndex
 			skippy, err := skip(dAtA[iNdEx:])
