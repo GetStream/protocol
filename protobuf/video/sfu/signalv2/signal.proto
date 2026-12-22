@@ -171,6 +171,9 @@ message Resume {
 // supported codec combinations); ungranted or unsupported tracks are rejected
 // non-fatally via RemoteMute in Attached.directives, and only successfully
 // installed tracks appear in CallState.
+// subscribe optionally declares the full desired downlink subscription set in
+// the same flight so Video IN and Video OUT can both be reconciled atomically
+// before Attached is returned.
 message Attach {
   oneof mode {
     Join join = 1;
@@ -185,6 +188,13 @@ message Attach {
   bool e2ee = 5;
   repeated CodecId codecs = 6;
   repeated Track active_tracks = 7;
+  // Optional declarative subscription intent for 1-RTT Join, Resume, or
+  // cross-SFU migration. Absent leaves existing subscriptions unchanged on
+  // same-SFU Resume and sets no initial subscriptions on Join or cross-SFU
+  // Restore. Present (including empty) declaratively reconciles subscriptions
+  // before Attached is returned; entries targeting another epoch should set
+  // session_id with participant_id = 0.
+  Subscribe subscribe = 8;
 }
 
 // Attached acknowledges Attach with current session parameters and initial
@@ -234,7 +244,9 @@ message PublishOptionList {
 //   past UINT32_MAX (the SFU rotates epoch rather than wrapping version). Any
 //   epoch change forces a fresh snapshot; the client wipes its participant_id
 //   table and re-resolves Subscribe targets from the new snapshot (never
-//   replaying raw numeric participant_ids across epochs).
+//   replaying raw numeric participant_ids across epochs). Clients that sent
+//   session_id-scoped intents in Attach.subscribe may skip a follow-up
+//   Subscribe when the SFU already bound them in Attached.directives.
 // - Chunks in one sequence must have contiguous chunk_index values
 //   0..chunk_count-1, share (epoch, version, is_snapshot), and must not exceed
 //   256 chunks (chunk_index 0..255; enforced by the SFU packer).
@@ -404,16 +416,20 @@ message Publish {
 // Subscribe is declarative: it carries the full desired video and screenshare
 // subscription set. Omitting a track unsubscribes it; resending on the same
 // epoch is idempotent. Audio is auto-subscribed by active speaker.
-// participant_id is epoch-local: clients must retain subscription intent by
-// stable session_id, wait for the new epoch's CallState snapshot, re-resolve
-// participant_id and track_id, and only then send Subscribe. Never replay raw
-// numeric participant_ids across epochs.
+// participant_id is epoch-local: on cross-SFU Attach.subscribe, clients target
+// publishers by stable session_id with participant_id = 0 for 1-RTT atomic
+// reconciliation. For mid-call Subscribe, older SFUs that ignore
+// Attach.subscribe, or newly arriving publishers, clients retain subscription
+// intent by stable session_id, wait for the new epoch's CallState snapshot,
+// re-resolve participant_id and track_id, and only then send Subscribe. Never
+// replay raw numeric participant_ids across epochs.
 message Subscribe {
   repeated TrackSubscription subscriptions = 1;
 }
 
 message TrackSubscription {
   // Epoch-local participant ID resolved from the current CallState snapshot.
+  // Leave 0 when targeting by session_id across epochs on Attach.subscribe.
   uint32 participant_id = 1;
   uint32 track_id = 2;
   // Optional explicit layer RID (empty lets the SFU pick the best layer for
@@ -422,6 +438,16 @@ message TrackSubscription {
   uint32 width = 4;
   uint32 height = 5;
   uint32 max_fps = 6;
+  // Optional stable publisher session_id for epoch-independent targeting on
+  // Attach.subscribe across SFU migrations. Clients leave participant_id = 0
+  // when targeting by session_id across epochs; if both are set, the SFU
+  // verifies they match.
+  string session_id = 7;
+  // Optional publisher track type fallback (for example TRACK_TYPE_VIDEO or
+  // TRACK_TYPE_SCREEN_SHARE) when resolving by session_id across SFUs where a
+  // bridged non-Signal-v2 publisher's track_id may differ per SFU. The SFU
+  // matches track_id first and falls back to track_type.
+  TrackType track_type = 8;
 }
 
 // Directives groups atomic SFU-to-client control updates, non-fatal track
