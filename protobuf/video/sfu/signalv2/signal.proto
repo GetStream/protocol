@@ -41,6 +41,7 @@ message SfuRequest {
     Publish publish = 2;
     Subscribe subscribe = 3;
     Close close = 4;
+    CustomEvent custom_event = 5;
   }
 }
 
@@ -53,6 +54,7 @@ message SfuEvent {
     Migrate migrate = 4;
     Close close = 5;
     LiveState live_state = 6;
+    CustomEvent custom_event = 7;
   }
 }
 
@@ -559,4 +561,15 @@ message LiveState {
   // (24 bits), connection_quality is 0..3, and audio_level is 0..31.
   // Use unsigned 24-bit packing and logical (unsigned) right shifts on decode.
   repeated uint32 participant_states = 3;
+}
+
+// CustomEvent carries an opaque app-defined event forwarded across the call.
+// Delivery mode is determined by the channel (no redundant wire flag):
+// - Reliable: ReliableConn (QUIC stream 0 / TLS-TCP / WSS), data <= 4096 bytes.
+// - Unreliable: FlowEphemeral (flow 3), data <= 1100 bytes.
+message CustomEvent {
+  // Non-empty UTF-8 event name (1..=64 bytes).
+  string name = 1;
+  // Opaque event payload (not parsed by the SFU).
+  bytes data = 2;
 }
