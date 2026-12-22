@@ -2,17 +2,37 @@
 // to sit on top of a QUIC-native SFU endpoint, with identical TLS/TCP or binary
 // WebSocket fallback when UDP is blocked.
 //
-// Channel contract:
-// - One reliable, ordered channel (ReliableConn) for all state and control
-//   messages: Attach, Attached, CallState, Publish, Subscribe, SessionUpdate,
-//   Migrate, and Close.
-// - One optional unreliable, drop-oldest channel (FlowEphemeral) for ephemeral
-//   messages where newer frames supersede older ones (unreliable CustomEvent),
-//   falling back to the reliable channel when unavailable.
+// Wire framing (universal 1-byte type tag, no proto envelope):
+// - QUIC datagram:           [type][payload]
+// - WSS binary message:      [type][payload]
+// - QUIC Stream 0 / TLS-TCP: [uvarint len][type][payload] (len <= 64 KiB)
+// - QUIC uni-stream:         [type][payload -> FIN] (<= 256 KiB + 128 B)
+//
+// Frame type registry:
+// - 0x00 FrameRTP           (bidi)  raw RTP / RED
+// - 0x01 FrameRTCP          (bidi)  raw compound RTCP
+// - 0x02 FrameStats         (bidi)  compact binary QST1 stats
+// - 0x03 FrameEphemeral     (bidi)  [u8 name_len][utf8 name][data <= 1100 B] (no chunking)
+// - 0x10 FrameAttach        (C->S)  flat proto3 Attach
+// - 0x11 FramePublish       (C->S)  flat proto3 Publish
+// - 0x12 FrameSubscribe     (C->S)  flat proto3 Subscribe
+// - 0x13 FrameClientClose   (C->S)  flat proto3 Close
+// - 0x14 FrameClientEvent   (C->S)  [u8 name_len][utf8 name][data] (<= 16 KiB Stream 0, > 16 KiB..256 KiB uni-stream / 0x30)
+// - 0x20 FrameAttached      (S->C)  flat proto3 Attached
+// - 0x21 FrameCallState     (S->C)  flat proto3 CallState
+// - 0x22 FrameSessionUpdate (S->C)  flat proto3 SessionUpdate
+// - 0x23 FrameMigrate       (S->C)  flat proto3 Migrate
+// - 0x24 FrameServerClose   (S->C)  flat proto3 Close
+// - 0x25 FrameServerEvent   (S->C)  [u8 name_len][utf8 name][data] (<= 16 KiB Stream 0, > 16 KiB..256 KiB uni-stream / 0x30)
+// - 0x30 FrameFragment      (TCP/WSS Stream 0 only, never nested):
+//                           [u32 BE msg_id != 0][u8 chunk_idx 0..63][u8 flags (bit0=more)][<= 4 KiB slice]
+//                           Reassembles raw [inner_type][inner_payload] up to 256 KiB + 128 B
+//                           (max 4 concurrent, 512 KiB buffered per link, 64 chunks).
+//
+// Direction safety: SFU rejects 0x2x from clients; clients reject 0x1x from SFU.
 //
 // Packet framing, RTCP, stats, keepalives, and congestion control belong to the
-// underlying transport layer. Signaling carries only track, encoding, and layer
-// SSRC bindings and materialized call state.
+// underlying transport layer. Proto3 carries only structured call-control payloads.
 //
 // ID convention:
 // - 0 is reserved as unset/invalid for participant_id, track_id, receiver_id,
@@ -31,29 +51,6 @@ option csharp_namespace = "Stream.Video.v2.Sfu.Signal";
 option go_package = "github.com/GetStream/protocol/protobuf/video/sfu/signalv2";
 option java_multiple_files = true;
 option java_outer_classname = "SfuSignalV2";
-
-// Strictly directional client-to-SFU envelope.
-message SfuRequest {
-  oneof payload {
-    Attach attach = 1;
-    Publish publish = 2;
-    Subscribe subscribe = 3;
-    Close close = 4;
-    CustomEvent custom_event = 5;
-  }
-}
-
-// Strictly directional SFU-to-client envelope.
-message SfuEvent {
-  oneof payload {
-    Attached attached = 1;
-    CallState call_state = 2;
-    SessionUpdate session_update = 3;
-    Migrate migrate = 4;
-    Close close = 5;
-    CustomEvent custom_event = 6;
-  }
-}
 
 enum TrackType {
   TRACK_TYPE_UNSPECIFIED = 0;
@@ -200,9 +197,8 @@ message Attach {
 // SessionUpdate. CallState is omitted on Resume only when the client's committed
 // non-zero (epoch, state_version) matches the SFU's current state and the SFU
 // guarantees the committed visibility view class is unchanged.
-// state_version is informational: clients must not persist it as their Resume
-// cursor before the corresponding CallState snapshot or delta commits
-// atomically.
+// Clients persist their Resume cursor strictly from committed CallState
+// (epoch, version) frames.
 // On every successful Attach (Join or Resume), Attached.session_update must include
 // an authoritative InboundTracks{is_snapshot: true} baseline (empty allowed).
 message Attached {
@@ -214,10 +210,9 @@ message Attached {
   uint32 resume_ttl_seconds = 3;
   uint32 self_participant_id = 4;
   fixed32 epoch = 5;
-  uint32 state_version = 6;
-  fixed32 started_at_unix = 7;
-  bool e2ee_enabled = 8;
-  SessionUpdate session_update = 9;
+  fixed32 started_at_unix = 6;
+  bool e2ee_enabled = 7;
+  SessionUpdate session_update = 8;
 }
 
 // PinList distinguishes unchanged (field absent) from cleared (empty PinList).
@@ -535,36 +530,4 @@ message Migrate {
 // (see CloseCode).
 message Close {
   CloseCode code = 1;
-}
-
-// CustomEvent carries an opaque app-defined or reserved internal ("sys.*") event
-// forwarded across the call. Delivery mode is determined by the channel:
-// - Reliable over QUIC: payloads <= 16 KiB travel on Stream 0 as one frame
-//   (msg_id = 0, chunk_index = 0, more_chunks = false, zero wire overhead).
-//   Payloads > 16 KiB up to 256 KiB travel unchunked on a dedicated QUIC
-//   unidirectional stream ([uvarint len][proto3 SfuRequest/SfuEvent] + FIN)
-//   with zero Stream-0 head-of-line blocking and zero extra RTT.
-// - Reliable over TCP/WSS: payloads <= 16 KiB travel as one frame (msg_id = 0,
-//   chunk_index = 0, more_chunks = false). Payloads > 16 KiB up to 256 KiB are
-//   split into <= 4 KiB contiguous chunks (max 64 chunks, msg_id >= 1, name set
-//   only on chunk 0) and reassembled transparently so tunneled media and urgent
-//   control frames interleave cleanly.
-// - Unreliable: FlowEphemeral (flow 3), single frame only (msg_id = 0,
-//   chunk_index = 0, more_chunks = false), data <= 1100 bytes.
-// Event names starting with "sys." are reserved for SFU <-> SDK internal use
-// and must be rejected when sent by clients.
-message CustomEvent {
-  // Non-empty UTF-8 event name (1..=64 bytes) on single-frame messages and
-  // chunk_index == 0; empty on continuation chunks (chunk_index > 0).
-  string name = 1;
-  // Opaque event payload (single frame or chunk slice).
-  bytes data = 2;
-  // 0 for single-frame messages (including QUIC uni-streams); non-zero per-link
-  // message ID when chunked over TCP/WSS. Always 0 on FlowEphemeral.
-  uint32 msg_id = 3;
-  // Zero-based contiguous chunk index within msg_id (0..=63).
-  uint32 chunk_index = 4;
-  // True when more chunks follow for msg_id; false on the final chunk and on
-  // single-frame messages.
-  bool more_chunks = 5;
 }
