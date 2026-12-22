@@ -539,11 +539,16 @@ message Close {
 
 // CustomEvent carries an opaque app-defined or reserved internal ("sys.*") event
 // forwarded across the call. Delivery mode is determined by the channel:
-// - Reliable: ReliableConn (QUIC stream 0 / TLS-TCP / WSS). Payloads <= 16 KiB
-//   travel as one frame (msg_id = 0, chunk_index = 0, more_chunks = false,
-//   zero wire overhead). Larger payloads up to 256 KiB are split into <= 16 KiB
-//   contiguous chunks (max 32 chunks, msg_id >= 1, name set only on chunk 0)
-//   and reassembled transparently before delivery.
+// - Reliable over QUIC: payloads <= 16 KiB travel on Stream 0 as one frame
+//   (msg_id = 0, chunk_index = 0, more_chunks = false, zero wire overhead).
+//   Payloads > 16 KiB up to 256 KiB travel unchunked on a dedicated QUIC
+//   unidirectional stream ([uvarint len][proto3 SfuRequest/SfuEvent] + FIN)
+//   with zero Stream-0 head-of-line blocking and zero extra RTT.
+// - Reliable over TCP/WSS: payloads <= 16 KiB travel as one frame (msg_id = 0,
+//   chunk_index = 0, more_chunks = false). Payloads > 16 KiB up to 256 KiB are
+//   split into <= 4 KiB contiguous chunks (max 64 chunks, msg_id >= 1, name set
+//   only on chunk 0) and reassembled transparently so tunneled media and urgent
+//   control frames interleave cleanly.
 // - Unreliable: FlowEphemeral (flow 3), single frame only (msg_id = 0,
 //   chunk_index = 0, more_chunks = false), data <= 1100 bytes.
 // Event names starting with "sys." are reserved for SFU <-> SDK internal use
@@ -554,10 +559,10 @@ message CustomEvent {
   string name = 1;
   // Opaque event payload (single frame or chunk slice).
   bytes data = 2;
-  // 0 for single-frame messages; non-zero per-link message ID when chunked
-  // over ReliableConn. Always 0 on FlowEphemeral.
+  // 0 for single-frame messages (including QUIC uni-streams); non-zero per-link
+  // message ID when chunked over TCP/WSS. Always 0 on FlowEphemeral.
   uint32 msg_id = 3;
-  // Zero-based contiguous chunk index within msg_id (0..=31).
+  // Zero-based contiguous chunk index within msg_id (0..=63).
   uint32 chunk_index = 4;
   // True when more chunks follow for msg_id; false on the final chunk and on
   // single-frame messages.
