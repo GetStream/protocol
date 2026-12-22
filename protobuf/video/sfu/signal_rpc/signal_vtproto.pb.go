@@ -1684,6 +1684,22 @@ func (m *TrackSubscriptionDetails) MarshalToSizedBufferVT(dAtA []byte) (int, err
 		i -= len(m.unknownFields)
 		copy(dAtA[i:], m.unknownFields)
 	}
+	if m.FitPortrait != 0 {
+		i = encodeVarint(dAtA, i, uint64(m.FitPortrait))
+		i--
+		dAtA[i] = 0x38
+	}
+	if m.FitLandscape != 0 {
+		i = encodeVarint(dAtA, i, uint64(m.FitLandscape))
+		i--
+		dAtA[i] = 0x30
+	}
+	if m.PixelRatio != 0 {
+		i -= 4
+		binary.LittleEndian.PutUint32(dAtA[i:], uint32(math.Float32bits(float32(m.PixelRatio))))
+		i--
+		dAtA[i] = 0x2d
+	}
 	if m.Dimension != nil {
 		if marshalto, ok := interface{}(m.Dimension).(interface {
 			MarshalToSizedBufferVT([]byte) (int, error)
@@ -2796,6 +2812,15 @@ func (m *TrackSubscriptionDetails) SizeVT() (n int) {
 			l = proto.Size(m.Dimension)
 		}
 		n += 1 + l + sov(uint64(l))
+	}
+	if m.PixelRatio != 0 {
+		n += 5
+	}
+	if m.FitLandscape != 0 {
+		n += 1 + sov(uint64(m.FitLandscape))
+	}
+	if m.FitPortrait != 0 {
+		n += 1 + sov(uint64(m.FitPortrait))
 	}
 	if m.unknownFields != nil {
 		n += len(m.unknownFields)
@@ -6476,6 +6501,55 @@ func (m *TrackSubscriptionDetails) UnmarshalVT(dAtA []byte) error {
 				}
 			}
 			iNdEx = postIndex
+		case 5:
+			if wireType != 5 {
+				return fmt.Errorf("proto: wrong wireType = %d for field PixelRatio", wireType)
+			}
+			var v uint32
+			if (iNdEx + 4) > l {
+				return io.ErrUnexpectedEOF
+			}
+			v = uint32(binary.LittleEndian.Uint32(dAtA[iNdEx:]))
+			iNdEx += 4
+			m.PixelRatio = float32(math.Float32frombits(v))
+		case 6:
+			if wireType != 0 {
+				return fmt.Errorf("proto: wrong wireType = %d for field FitLandscape", wireType)
+			}
+			m.FitLandscape = 0
+			for shift := uint(0); ; shift += 7 {
+				if shift >= 64 {
+					return ErrIntOverflow
+				}
+				if iNdEx >= l {
+					return io.ErrUnexpectedEOF
+				}
+				b := dAtA[iNdEx]
+				iNdEx++
+				m.FitLandscape |= models.VideoFit(b&0x7F) << shift
+				if b < 0x80 {
+					break
+				}
+			}
+		case 7:
+			if wireType != 0 {
+				return fmt.Errorf("proto: wrong wireType = %d for field FitPortrait", wireType)
+			}
+			m.FitPortrait = 0
+			for shift := uint(0); ; shift += 7 {
+				if shift >= 64 {
+					return ErrIntOverflow
+				}
+				if iNdEx >= l {
+					return io.ErrUnexpectedEOF
+				}
+				b := dAtA[iNdEx]
+				iNdEx++
+				m.FitPortrait |= models.VideoFit(b&0x7F) << shift
+				if b < 0x80 {
+					break
+				}
+			}
 		default:
 			iNdEx = preIndex
 			skippy, err := skip(dAtA[iNdEx:])
