@@ -88,3 +88,4 @@ var funcMap = map[string]interface{}{
 	"removeNewLine":    removeNewLine,
 }
 // PLA-421: temporary change to trigger a CodeQL scan.
+// PLA-421: second change, to trigger the scan again.
