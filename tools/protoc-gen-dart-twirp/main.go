@@ -87,3 +87,4 @@ var funcMap = map[string]interface{}{
 	"upperFirstLetter": upperFirstLetter,
 	"removeNewLine":    removeNewLine,
 }
+// PLA-421: temporary change to trigger a CodeQL scan.
