@@ -413,6 +413,43 @@ message Layer {
   bool inactive = 8;
 }
 
+// The application chooses the profile of each audio track.
+enum AudioBitrateProfile {
+  // Standard voice.
+  AUDIO_BITRATE_PROFILE_UNSPECIFIED = 0;
+  AUDIO_BITRATE_PROFILE_VOICE_HIGH_QUALITY = 1;
+  AUDIO_BITRATE_PROFILE_MUSIC_HIGH_QUALITY = 2;
+}
+
+message AudioBitrate {
+  AudioBitrateProfile profile = 1;
+  uint32 max_bitrate_bps = 2;
+}
+
+// PublishLayer configures one layer of a video track, as one entry of WebRTC's
+// send encodings does. SVC codecs send every spatial layer in a single one.
+message PublishLayer {
+  // The RID of the layer. Must be unique within the PublishOption.
+  string rid = 1;
+  bool active = 2;
+  // 0 leaves the current value unchanged.
+  uint32 max_bitrate_bps = 3;
+  // How many times smaller than the captured video, at least 1 (0 = unchanged).
+  float scale_resolution_down_by = 4;
+  // WebRTC scalability mode, for example "L3T3_KEY" (empty = unchanged).
+  string scalability_mode = 5;
+}
+
+// What a video encoder gives up when it cannot keep both. Same values as v1.
+enum DegradationPreference {
+  // The client chooses.
+  DEGRADATION_PREFERENCE_UNSPECIFIED = 0;
+  DEGRADATION_PREFERENCE_BALANCED = 1;
+  DEGRADATION_PREFERENCE_MAINTAIN_FRAMERATE = 2;
+  DEGRADATION_PREFERENCE_MAINTAIN_RESOLUTION = 3;
+  DEGRADATION_PREFERENCE_MAINTAIN_FRAMERATE_AND_RESOLUTION = 4;
+}
+
 // PublishOption conveys SFU publisher targets without transport-specific fields.
 // Target keys (track_type, track_id) must be unique within PublishOptionList.
 // A track-specific override (track_id != 0) completely replaces the matching
@@ -427,12 +464,17 @@ message PublishOption {
   uint32 max_height = 5;
   uint32 max_fps = 6;
   bool paused = 7;
-  // Simulcast layer RIDs the publisher should keep active (empty means all
-  // configured layers are active).
-  repeated string active_rids = 8;
+  // Encoder settings of each layer. Empty lets the client choose them from the
+  // targets above and its capture size.
+  repeated PublishLayer layers = 8;
   // Optional target track_id. 0 applies as the default for track_type;
   // a non-zero track_id overrides the default for that specific track.
   uint32 track_id = 9;
+  // Audio only: max bitrate for each profile, at most one entry per profile. It
+  // replaces max_bitrate_bps for the tracks that use the profile.
+  repeated AudioBitrate audio_bitrates = 10;
+  // Video only: what the encoder gives up first when CPU or bandwidth is short.
+  DegradationPreference degradation_preference = 11;
 }
 
 // Publish is declarative: it carries the client's full desired uplink track set.
