@@ -4,7 +4,7 @@
 //
 // Channel contract:
 // - One reliable, ordered channel (ReliableConn) for all state and control
-//   messages: Attach, Attached, CallState, Publish, Subscribe, Directives,
+//   messages: Attach, Attached, CallState, Publish, Subscribe, SessionUpdate,
 //   Migrate, and Close.
 // - One optional unreliable, drop-oldest channel (FlowEphemeral) for ephemeral
 //   messages where newer ticks supersede older ones (such as LiveState),
@@ -49,7 +49,7 @@ message SfuEvent {
   oneof payload {
     Attached attached = 1;
     CallState call_state = 2;
-    Directives directives = 3;
+    SessionUpdate session_update = 3;
     Migrate migrate = 4;
     Close close = 5;
     LiveState live_state = 6;
@@ -135,7 +135,7 @@ message ClientDetails {
 }
 
 // Current publish permissions for the attached participant.
-// Presence in Directives indicates that permissions changed.
+// Presence in SessionUpdate indicates that permissions changed.
 message CallGrants {
   bool can_publish_audio = 1;
   bool can_publish_video = 2;
@@ -169,7 +169,7 @@ message Resume {
 // structural invariants before accepting tracks (non-empty layers, valid
 // encodings and payload types, non-zero unique SSRCs, UTF-8 fmtp/rid, and
 // supported codec combinations); ungranted or unsupported tracks are rejected
-// non-fatally via RemoteMute in Attached.directives, and only successfully
+// non-fatally via RemoteMute in Attached.session_update, and only successfully
 // installed tracks appear in CallState.
 // subscribe optionally declares the full desired downlink subscription set in
 // the same flight so Video IN and Video OUT can both be reconciled atomically
@@ -198,19 +198,19 @@ message Attach {
 }
 
 // Attached acknowledges Attach with current session parameters and initial
-// Directives. CallState is omitted on Resume only when the client's committed
+// SessionUpdate. CallState is omitted on Resume only when the client's committed
 // non-zero (epoch, state_version) matches the SFU's current state and the SFU
 // guarantees the committed visibility view class is unchanged.
 // state_version is informational: clients must not persist it as their Resume
 // cursor before the corresponding CallState snapshot or delta commits
 // atomically.
-// On every successful Attach (Join or Resume), Attached.directives must include
+// On every successful Attach (Join or Resume), Attached.session_update must include
 // an authoritative InboundTracks{is_snapshot: true} baseline (empty allowed).
 message Attached {
   string session_id = 1;
   // Short-lived stateless identity and call-membership proof (never caches
   // mutable roles or CallGrants), rotated on Attached and mid-call via
-  // Directives.resume_token.
+  // SessionUpdate.resume_token.
   bytes resume_token = 2;
   uint32 resume_ttl_seconds = 3;
   uint32 self_participant_id = 4;
@@ -218,7 +218,7 @@ message Attached {
   uint32 state_version = 6;
   fixed32 started_at_unix = 7;
   bool e2ee_enabled = 8;
-  Directives directives = 9;
+  SessionUpdate session_update = 9;
 }
 
 // PinList distinguishes unchanged (field absent) from cleared (empty PinList).
@@ -246,7 +246,7 @@ message PublishOptionList {
 //   table and re-resolves Subscribe targets from the new snapshot (never
 //   replaying raw numeric participant_ids across epochs). Clients that sent
 //   session_id-scoped intents in Attach.subscribe may skip a follow-up
-//   Subscribe when the SFU already bound them in Attached.directives.
+//   Subscribe when the SFU already bound them in Attached.session_update.
 // - Chunks in one sequence must have contiguous chunk_index values
 //   0..chunk_count-1, share (epoch, version, is_snapshot), and must not exceed
 //   256 chunks (chunk_index 0..255; enforced by the SFU packer).
@@ -450,15 +450,15 @@ message TrackSubscription {
   TrackType track_type = 8;
 }
 
-// Directives groups atomic SFU-to-client control updates, non-fatal track
+// SessionUpdate groups atomic SFU-to-client session updates, non-fatal track
 // rejections, and silent mid-call resume token rotation.
-message Directives {
+message SessionUpdate {
   CallGrants grants = 1;
   PublishOptionList publish_options = 2;
   repeated RemoteMute remote_mutes = 3;
   // Materialized downlink receiver bindings (snapshot or incremental delta).
-  // Absent leaves current inbound bindings unchanged on mid-call Directives.
-  // On every successful Attach (Attached.directives), the SFU must send an
+  // Absent leaves current inbound bindings unchanged on mid-call SessionUpdate.
+  // On every successful Attach (Attached.session_update), the SFU must send an
   // authoritative InboundTracks{is_snapshot: true} baseline (empty allowed),
   // with all subsequent deltas ordered after it.
   InboundTracks inbound_tracks = 4;
@@ -478,10 +478,10 @@ message RemoteMute {
 
 // InboundTracks delivers snapshot or incremental delta updates for the
 // subscriber's downlink receiver bindings.
-// - On every successful Attach (Join or Resume), Attached.directives must
+// - On every successful Attach (Join or Resume), Attached.session_update must
 //   include InboundTracks with is_snapshot = true (empty snapshot allowed),
 //   and subsequent deltas must be ordered after that baseline.
-// - Absent on mid-call Directives: leaves current bindings unchanged.
+// - Absent on mid-call SessionUpdate: leaves current bindings unchanged.
 // - is_snapshot = true: replaces the full receiver table (empty clears all).
 // - is_snapshot = false: upserts tracks by receiver_id and removes
 //   removed_receiver_ids.

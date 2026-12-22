@@ -223,15 +223,15 @@ func (m *SfuEvent_CallState) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
 	}
 	return len(dAtA) - i, nil
 }
-func (m *SfuEvent_Directives) MarshalToVT(dAtA []byte) (int, error) {
+func (m *SfuEvent_SessionUpdate) MarshalToVT(dAtA []byte) (int, error) {
 	size := m.SizeVT()
 	return m.MarshalToSizedBufferVT(dAtA[:size])
 }
 
-func (m *SfuEvent_Directives) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
+func (m *SfuEvent_SessionUpdate) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
 	i := len(dAtA)
-	if m.Directives != nil {
-		size, err := m.Directives.MarshalToSizedBufferVT(dAtA[:i])
+	if m.SessionUpdate != nil {
+		size, err := m.SessionUpdate.MarshalToSizedBufferVT(dAtA[:i])
 		if err != nil {
 			return 0, err
 		}
@@ -719,8 +719,8 @@ func (m *Attached) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
 		i -= len(m.unknownFields)
 		copy(dAtA[i:], m.unknownFields)
 	}
-	if m.Directives != nil {
-		size, err := m.Directives.MarshalToSizedBufferVT(dAtA[:i])
+	if m.SessionUpdate != nil {
+		size, err := m.SessionUpdate.MarshalToSizedBufferVT(dAtA[:i])
 		if err != nil {
 			return 0, err
 		}
@@ -1753,7 +1753,7 @@ func (m *TrackSubscription) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
 	return len(dAtA) - i, nil
 }
 
-func (m *Directives) MarshalVT() (dAtA []byte, err error) {
+func (m *SessionUpdate) MarshalVT() (dAtA []byte, err error) {
 	if m == nil {
 		return nil, nil
 	}
@@ -1766,12 +1766,12 @@ func (m *Directives) MarshalVT() (dAtA []byte, err error) {
 	return dAtA[:n], nil
 }
 
-func (m *Directives) MarshalToVT(dAtA []byte) (int, error) {
+func (m *SessionUpdate) MarshalToVT(dAtA []byte) (int, error) {
 	size := m.SizeVT()
 	return m.MarshalToSizedBufferVT(dAtA[:size])
 }
 
-func (m *Directives) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
+func (m *SessionUpdate) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
 	if m == nil {
 		return 0, nil
 	}
@@ -2299,14 +2299,14 @@ func (m *SfuEvent_CallState) SizeVT() (n int) {
 	}
 	return n
 }
-func (m *SfuEvent_Directives) SizeVT() (n int) {
+func (m *SfuEvent_SessionUpdate) SizeVT() (n int) {
 	if m == nil {
 		return 0
 	}
 	var l int
 	_ = l
-	if m.Directives != nil {
-		l = m.Directives.SizeVT()
+	if m.SessionUpdate != nil {
+		l = m.SessionUpdate.SizeVT()
 		n += 1 + l + sov(uint64(l))
 	}
 	return n
@@ -2543,8 +2543,8 @@ func (m *Attached) SizeVT() (n int) {
 	if m.E2EeEnabled {
 		n += 2
 	}
-	if m.Directives != nil {
-		l = m.Directives.SizeVT()
+	if m.SessionUpdate != nil {
+		l = m.SessionUpdate.SizeVT()
 		n += 1 + l + sov(uint64(l))
 	}
 	if m.unknownFields != nil {
@@ -2970,7 +2970,7 @@ func (m *TrackSubscription) SizeVT() (n int) {
 	return n
 }
 
-func (m *Directives) SizeVT() (n int) {
+func (m *SessionUpdate) SizeVT() (n int) {
 	if m == nil {
 		return 0
 	}
@@ -3483,7 +3483,7 @@ func (m *SfuEvent) UnmarshalVT(dAtA []byte) error {
 			iNdEx = postIndex
 		case 3:
 			if wireType != 2 {
-				return fmt.Errorf("proto: wrong wireType = %d for field Directives", wireType)
+				return fmt.Errorf("proto: wrong wireType = %d for field SessionUpdate", wireType)
 			}
 			var msglen int
 			for shift := uint(0); ; shift += 7 {
@@ -3510,16 +3510,16 @@ func (m *SfuEvent) UnmarshalVT(dAtA []byte) error {
 			if postIndex > l {
 				return io.ErrUnexpectedEOF
 			}
-			if oneof, ok := m.Payload.(*SfuEvent_Directives); ok {
-				if err := oneof.Directives.UnmarshalVT(dAtA[iNdEx:postIndex]); err != nil {
+			if oneof, ok := m.Payload.(*SfuEvent_SessionUpdate); ok {
+				if err := oneof.SessionUpdate.UnmarshalVT(dAtA[iNdEx:postIndex]); err != nil {
 					return err
 				}
 			} else {
-				v := &Directives{}
+				v := &SessionUpdate{}
 				if err := v.UnmarshalVT(dAtA[iNdEx:postIndex]); err != nil {
 					return err
 				}
-				m.Payload = &SfuEvent_Directives{v}
+				m.Payload = &SfuEvent_SessionUpdate{v}
 			}
 			iNdEx = postIndex
 		case 4:
@@ -4781,7 +4781,7 @@ func (m *Attached) UnmarshalVT(dAtA []byte) error {
 			m.E2EeEnabled = bool(v != 0)
 		case 9:
 			if wireType != 2 {
-				return fmt.Errorf("proto: wrong wireType = %d for field Directives", wireType)
+				return fmt.Errorf("proto: wrong wireType = %d for field SessionUpdate", wireType)
 			}
 			var msglen int
 			for shift := uint(0); ; shift += 7 {
@@ -4808,10 +4808,10 @@ func (m *Attached) UnmarshalVT(dAtA []byte) error {
 			if postIndex > l {
 				return io.ErrUnexpectedEOF
 			}
-			if m.Directives == nil {
-				m.Directives = &Directives{}
+			if m.SessionUpdate == nil {
+				m.SessionUpdate = &SessionUpdate{}
 			}
-			if err := m.Directives.UnmarshalVT(dAtA[iNdEx:postIndex]); err != nil {
+			if err := m.SessionUpdate.UnmarshalVT(dAtA[iNdEx:postIndex]); err != nil {
 				return err
 			}
 			iNdEx = postIndex
@@ -7238,7 +7238,7 @@ func (m *TrackSubscription) UnmarshalVT(dAtA []byte) error {
 	}
 	return nil
 }
-func (m *Directives) UnmarshalVT(dAtA []byte) error {
+func (m *SessionUpdate) UnmarshalVT(dAtA []byte) error {
 	l := len(dAtA)
 	iNdEx := 0
 	for iNdEx < l {
@@ -7261,10 +7261,10 @@ func (m *Directives) UnmarshalVT(dAtA []byte) error {
 		fieldNum := int32(wire >> 3)
 		wireType := int(wire & 0x7)
 		if wireType == 4 {
-			return fmt.Errorf("proto: Directives: wiretype end group for non-group")
+			return fmt.Errorf("proto: SessionUpdate: wiretype end group for non-group")
 		}
 		if fieldNum <= 0 {
-			return fmt.Errorf("proto: Directives: illegal tag %d (wire type %d)", fieldNum, wire)
+			return fmt.Errorf("proto: SessionUpdate: illegal tag %d (wire type %d)", fieldNum, wire)
 		}
 		switch fieldNum {
 		case 1:
