@@ -485,8 +485,8 @@ type SendDtmf struct {
 
 	UserId    string `protobuf:"bytes,1,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
 	SessionId string `protobuf:"bytes,2,opt,name=session_id,json=sessionId,proto3" json:"session_id,omitempty"`
-	// request_id identifies the request: a receiver plays the keys of one
-	// request id once, even when the event arrives again.
+	// request_id identifies the request and is never empty: a receiver plays
+	// the keys of one request id once, even when the event arrives again.
 	RequestId string `protobuf:"bytes,3,opt,name=request_id,json=requestId,proto3" json:"request_id,omitempty"`
 	// digits are the keys: 0-9, A-D, * and #, with w for a 0.5 s pause and
 	// W for a 1 s pause.
