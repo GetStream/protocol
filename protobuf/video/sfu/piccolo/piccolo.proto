@@ -18,12 +18,16 @@
 // - 0x12 FrameSubscribe     (C->S)  flat proto3 Subscribe
 // - 0x13 FrameClientClose   (C->S)  flat proto3 Close
 // - 0x14 FrameClientEvent   (C->S)  [u8 name_len][utf8 name][data] (<= 4 KiB Stream 0, > 4 KiB..256 KiB uni-stream / 0x30)
+// - 0x15 FrameClientRtc     (C->S)  flat proto3 RtcSession
+// - 0x16 FramePing          (C->S)  flat proto3 Ping
 // - 0x20 FrameAttached      (S->C)  flat proto3 Attached
 // - 0x21 FrameCallState     (S->C)  flat proto3 CallState
 // - 0x22 FrameSessionUpdate (S->C)  flat proto3 SessionUpdate
 // - 0x23 FrameMigrate       (S->C)  flat proto3 Migrate
 // - 0x24 FrameServerClose   (S->C)  flat proto3 Close
 // - 0x25 FrameServerEvent   (S->C)  [u8 name_len][utf8 name][data] (<= 4 KiB Stream 0, > 4 KiB..256 KiB uni-stream / 0x30)
+// - 0x26 FrameServerRtc     (S->C)  flat proto3 RtcSession
+// - 0x27 FramePong          (S->C)  flat proto3 Pong
 // - 0x30 FrameFragment      (TCP/WSS Stream 0 only, never nested):
 //                           [u32 BE msg_id != 0][u8 chunk_idx 0..64][u8 flags (bit0=more)][<= 4 KiB slice]
 //                           Reassembles raw [inner_type][inner_payload] up to 256 KiB + 128 B
@@ -32,7 +36,9 @@
 // Direction safety: SFU rejects 0x2x from clients; clients reject 0x1x from SFU.
 //
 // Packet framing, RTCP, stats, keepalives, and congestion control belong to the
-// underlying transport layer. Proto3 carries only structured call-control payloads.
+// underlying transport layer. Proto3 carries only structured call-control payloads. Clients
+// whose media runs over WebRTC additionally exchange RtcSession, which carries ICE,
+// DTLS and RTP parameters instead of SDP; track and call state messages stay the same.
 //
 // ID convention:
 // - 0 is reserved as unset/invalid for participant_id, track_id, receiver_id,
@@ -163,10 +169,11 @@ message Resume {
 // active_tracks declares the full desired uplink set (declarative, matching
 // Publish): tracks omitted here are unpublished on reconcile. The SFU validates
 // structural invariants before accepting tracks (non-empty layers, valid
-// encodings and payload types, non-zero unique SSRCs, UTF-8 fmtp/rid, and
-// supported codec combinations); ungranted or unsupported tracks are rejected
-// non-fatally via RemoteMute in Attached.session_update, and only successfully
-// installed tracks appear in CallState.
+// encodings and payload types, non-zero unique SSRCs (optional for WebRTC, see
+// Layer.ssrc), UTF-8 fmtp/rid, and supported codec combinations); ungranted or
+// unsupported tracks are rejected non-fatally via RemoteMute in
+// Attached.session_update, and only successfully installed tracks appear in
+// CallState.
 // subscribe optionally declares the full desired downlink subscription set in
 // the same flight so Video IN and Video OUT can both be reconciled atomically
 // before Attached is returned.
@@ -195,14 +202,17 @@ message Attach {
   // before Attached is returned; entries targeting another epoch should set
   // session_id with participant_id = 0.
   Subscribe subscribe = 8;
+  // Present when the client's media runs over WebRTC (see RtcSession). Tracks
+  // in active_tracks are matched to RtcSender entries by track_id.
+  RtcSession rtc = 9;
 }
 
 // Attached acknowledges Attach with current session parameters and initial
-// SessionUpdate. CallState is omitted on Resume only when the client's committed
-// non-zero (epoch, state_version) matches the SFU's current state and the SFU
-// guarantees the committed visibility view class is unchanged.
-// Clients persist their Resume cursor strictly from committed CallState
-// (epoch, version) frames.
+// SessionUpdate. CallState is omitted on Resume when there are no visible state
+// changes since the client's committed non-zero (epoch, state_version) and the
+// committed visibility view class is unchanged (Attached carries no
+// state_version). Clients persist their Resume cursor strictly from committed
+// CallState (epoch, version) frames.
 // On every successful Attach (Join or Resume), Attached.session_update must include
 // an authoritative InboundTracks{is_snapshot: true} baseline (empty allowed).
 message Attached {
@@ -217,6 +227,9 @@ message Attached {
   fixed32 started_at_unix = 6;
   bool e2ee_enabled = 7;
   SessionUpdate session_update = 8;
+  // Present when the SFU accepted Attach.rtc. When absent, the SFU does not
+  // support WebRTC on Signal v2: the client must not send FrameClientRtc.
+  RtcSession rtc = 9;
 }
 
 // PinList distinguishes unchanged (field absent) from cleared (empty PinList).
@@ -337,6 +350,21 @@ message Track {
   repeated Layer layers = 6;
 }
 
+// RTCP feedback types, with their SDP rtcp-fb names.
+enum RtcpFeedback {
+  RTCP_FEEDBACK_UNSPECIFIED = 0;
+  // "nack"
+  RTCP_FEEDBACK_NACK = 1;
+  // "nack pli"
+  RTCP_FEEDBACK_PLI = 2;
+  // "ccm fir"
+  RTCP_FEEDBACK_FIR = 3;
+  // "transport-cc"
+  RTCP_FEEDBACK_TRANSPORT_CC = 4;
+  // "goog-remb"
+  RTCP_FEEDBACK_REMB = 5;
+}
+
 // Encoding maps an RTP payload type to a codec and its recovery payload types.
 // Within a single Track, all non-zero payload_type, rtx_payload_type, and
 // red_payload_type values must be unique (no collisions across encodings or
@@ -361,6 +389,10 @@ message Encoding {
   // Optional codec-specific parameters (for example H264 profile-level-id).
   // Must be valid UTF-8 (validated by the SFU at ingress before redistribution).
   string fmtp = 8;
+  // RTCP feedback supported for this codec (empty = none). Unknown values are
+  // ignored. For WebRTC it is negotiated in RtcTransport and left empty in
+  // Track.encodings.
+  repeated RtcpFeedback rtcp_feedbacks = 9;
 }
 
 // Layer describes one SSRC stream (or simulcast layer) under a Track.
@@ -368,7 +400,9 @@ message Encoding {
 // All non-zero ssrc and rtx_ssrc values must be unique across all layers and
 // tracks of the same publisher (with no media/RTX collision).
 message Layer {
-  // Non-zero RTP SSRC for this layer (0 = unset/invalid).
+  // RTP SSRC for this layer. Required (non-zero) except for RID simulcast over
+  // WebRTC: browsers do not expose those SSRCs up front, so there 0 means unknown
+  // and the SFU identifies the stream by its MID and RID header extensions.
   fixed32 ssrc = 1;
   // Optional RFC 4588 RTX SSRC for packet loss recovery (0 = unused).
   fixed32 rtx_ssrc = 2;
@@ -381,6 +415,43 @@ message Layer {
   uint32 fps = 6;
   uint32 max_bitrate_bps = 7;
   bool inactive = 8;
+}
+
+// The application chooses the profile of each audio track.
+enum AudioBitrateProfile {
+  // Standard voice.
+  AUDIO_BITRATE_PROFILE_UNSPECIFIED = 0;
+  AUDIO_BITRATE_PROFILE_VOICE_HIGH_QUALITY = 1;
+  AUDIO_BITRATE_PROFILE_MUSIC_HIGH_QUALITY = 2;
+}
+
+message AudioBitrate {
+  AudioBitrateProfile profile = 1;
+  uint32 max_bitrate_bps = 2;
+}
+
+// PublishLayer configures one layer of a video track, as one entry of WebRTC's
+// send encodings does. SVC codecs send every spatial layer in a single one.
+message PublishLayer {
+  // The RID of the layer. Must be unique within the PublishOption.
+  string rid = 1;
+  bool active = 2;
+  // 0 leaves the current value unchanged.
+  uint32 max_bitrate_bps = 3;
+  // How many times smaller than the captured video, at least 1 (0 = unchanged).
+  float scale_resolution_down_by = 4;
+  // WebRTC scalability mode, for example "L3T3_KEY" (empty = unchanged).
+  string scalability_mode = 5;
+}
+
+// What a video encoder gives up when it cannot keep both. Same values as v1.
+enum DegradationPreference {
+  // The client chooses.
+  DEGRADATION_PREFERENCE_UNSPECIFIED = 0;
+  DEGRADATION_PREFERENCE_BALANCED = 1;
+  DEGRADATION_PREFERENCE_MAINTAIN_FRAMERATE = 2;
+  DEGRADATION_PREFERENCE_MAINTAIN_RESOLUTION = 3;
+  DEGRADATION_PREFERENCE_MAINTAIN_FRAMERATE_AND_RESOLUTION = 4;
 }
 
 // PublishOption conveys SFU publisher targets without transport-specific fields.
@@ -397,12 +468,17 @@ message PublishOption {
   uint32 max_height = 5;
   uint32 max_fps = 6;
   bool paused = 7;
-  // Simulcast layer RIDs the publisher should keep active (empty means all
-  // configured layers are active).
-  repeated string active_rids = 8;
+  // Encoder settings of each layer. Empty lets the client choose them from the
+  // targets above and its capture size.
+  repeated PublishLayer layers = 8;
   // Optional target track_id. 0 applies as the default for track_type;
   // a non-zero track_id overrides the default for that specific track.
   uint32 track_id = 9;
+  // Audio only: max bitrate for each profile, at most one entry per profile. It
+  // replaces max_bitrate_bps for the tracks that use the profile.
+  repeated AudioBitrate audio_bitrates = 10;
+  // Video only: what the encoder gives up first when CPU or bandwidth is short.
+  DegradationPreference degradation_preference = 11;
 }
 
 // Publish is declarative: it carries the client's full desired uplink track set.
@@ -487,6 +563,12 @@ message InboundTracks {
   bool is_snapshot = 1;
   repeated InboundTrack tracks = 2;
   repeated uint32 removed_receiver_ids = 3;
+  // Revision of the receiving RtcTransport these changes belong to. The client
+  // confirms it with RtcTransport.ack_revision once applied, or rejects it with
+  // RtcTransport.error; the SFU sends no media for the new tracks before that.
+  // In Attached it equals the transport's revision. 0 = nothing to confirm (not
+  // WebRTC, or no media section changes).
+  uint32 rtc_revision = 4;
 }
 
 // InboundTrack binds one subscriber-scoped downlink receiver slot
@@ -508,6 +590,9 @@ message InboundTrack {
   bool paused = 4;
   // Optional SFU-assigned downstream SSRC and RTX SSRC when the SFU
   // rewrites or pools SSRCs (0 = publisher Layer.ssrc from CallState).
+  // For WebRTC ssrc is required: it is how the client matches the RTP stream to
+  // the media section it creates for receiver_id. MIDs of received tracks are
+  // local to the client and never sent.
   fixed32 ssrc = 5;
   fixed32 rtx_ssrc = 6;
 }
@@ -534,4 +619,148 @@ message Migrate {
 // (see CloseCode).
 message Close {
   CloseCode code = 1;
+}
+// Ping asks the SFU for a Pong with the same id. Clients that cannot observe
+// transport keepalives (browsers hide WebSocket pings) use it to detect a dead
+// connection.
+message Ping {
+  uint32 id = 1;
+}
+
+message Pong {
+  uint32 id = 1;
+}
+
+// RtcSession carries the parameters of the client's WebRTC transports. SDP never
+// crosses the wire: each side builds the descriptions its WebRTC stack needs
+// from these parameters. BUNDLE and rtcp-mux are always used.
+//
+// The client sends it in Attach and the SFU answers in Attached; later changes
+// (new senders, ICE restart) go in FrameClientRtc and FrameServerRtc.
+// Transports that are not listed are unchanged.
+message RtcSession {
+  repeated RtcTransport transports = 1;
+}
+
+// RtcTransport is one peer connection. It has no publisher or subscriber role:
+// it sends if it has send_encodings and receives if it has receive_encodings. A
+// client may use one transport to send and another to receive, or a single one
+// for both. At most one transport receives; InboundTracks are sent on it.
+//
+// "send" and "receive" are always from the client's point of view, whoever sends
+// the message.
+//
+// Each side numbers the states it sends with revision and confirms the peer's
+// with ack_revision. The client waits for the confirmation before it sends media
+// on a sender added after Attached. InboundTracks.rtc_revision shares the SFU's
+// numbering for the receiving transport.
+//
+// When the SFU restarts ICE of the receiving transport, it sends the RtcTransport
+// with the new parameters, then InboundTracks with the same revision, which may
+// have no changes. The client applies both and confirms them once.
+//
+// On Resume, the client repeats its latest confirmation in Attach, as the SFU may
+// have missed it. Attached has the SFU's latest state of every transport, also if
+// the client already applied it. The SFU then restarts ICE of the receiving
+// transport as above, and the client that of its sending transport.
+message RtcTransport {
+  // Assigned by the client (>= 1), and kept for the life of the transport.
+  uint32 transport_id = 1;
+  // Starts at 1 and increases with each state this side sends for the transport.
+  // 0 means the message only carries ack_revision or error, and the other fields
+  // are ignored. Otherwise the repeated fields replace the previous ones in full.
+  uint32 revision = 2;
+  // Highest revision received from the peer and applied (0 = none).
+  uint32 ack_revision = 3;
+  // Set when a revision received from the peer could not be applied.
+  RtcError error = 4;
+  // Set by the SFU in Attached when it created the transport for this Attach. On
+  // Resume, unset means it kept the previous one, and the client keeps its peer
+  // connection.
+  bool created = 5;
+  // Parameters of the side that sends the message; absent means unchanged. New ICE
+  // credentials restart ICE. The SFU sets them when created is set. The client
+  // sets them in Attach for a transport that sends. For one that only receives it
+  // may not have them until it applies Attached, and then sends them with the
+  // ack_revision for it.
+  RtcIceParameters ice = 6;
+  RtcDtlsParameters dtls = 7;
+  // Codecs the client can send and receive, with the client's payload types. The
+  // SFU returns the ones it accepts, with only the rtcp_feedbacks it accepts. For
+  // send_encodings it keeps the client's payload types; for receive_encodings it
+  // may choose others, and the returned ones are used.
+  repeated Encoding send_encodings = 8;
+  repeated Encoding receive_encodings = 9;
+  // RTP header extensions the client supports, with the client's ids. The SFU
+  // returns the ones it accepts. It keeps the client's ids on a transport that
+  // sends; on one that only receives it may choose others, and the returned ones
+  // are used.
+  repeated RtcHeaderExtension header_extensions = 10;
+  // Set by the client. The SFU returns the ones it accepts, with their
+  // header_extension_ids.
+  repeated RtcSender senders = 11;
+}
+
+// RtcError rejects one revision of a transport as a whole. The last applied state
+// stays in effect, and the connection and other transports are not affected. The
+// peer goes back to that state or sends a new one with a higher revision.
+// Tracks that are not allowed or not supported are rejected with RemoteMute
+// instead.
+message RtcError {
+  // The rejected revision.
+  uint32 revision = 1;
+  // For logs only.
+  string message = 2;
+}
+
+message RtcIceParameters {
+  string ufrag = 1;
+  string pwd = 2;
+  // The sender of the message is an ICE-lite agent.
+  bool lite = 3;
+  // ICE options, as in the SDP ice-options attribute.
+  repeated string options = 4;
+  // Candidates, as in the SDP candidate attribute ("candidate:..."). Empty when
+  // the peer learns the address from connectivity checks.
+  repeated string candidates = 5;
+}
+
+enum RtcDtlsRole {
+  // Either role is fine; the peer chooses.
+  RTC_DTLS_ROLE_UNSPECIFIED = 0;
+  RTC_DTLS_ROLE_CLIENT = 1;
+  RTC_DTLS_ROLE_SERVER = 2;
+}
+
+message RtcDtlsParameters {
+  // Role of the side that sends the message.
+  RtcDtlsRole role = 1;
+  repeated RtcDtlsFingerprint fingerprints = 2;
+}
+
+message RtcDtlsFingerprint {
+  // Hash function name, such as "sha-256".
+  string algorithm = 1;
+  bytes value = 2;
+}
+
+message RtcHeaderExtension {
+  uint32 id = 1;
+  string uri = 2;
+  // Media kinds the extension applies to.
+  bool audio = 3;
+  bool video = 4;
+}
+
+// RtcSender binds a published track to its media section.
+message RtcSender {
+  // Track.track_id from Attach.active_tracks or Publish. The client declares the
+  // track first or in the same Attach.
+  uint32 track_id = 1;
+  // Unique within the transport.
+  string mid = 2;
+  // Set by the SFU: ids of the header extensions it accepts for this sender, out
+  // of the transport's header_extensions. The client uses only these in the
+  // sender's media section.
+  repeated uint32 header_extension_ids = 3;
 }
