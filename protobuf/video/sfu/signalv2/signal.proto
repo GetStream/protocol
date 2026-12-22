@@ -537,13 +537,29 @@ message Close {
   CloseCode code = 1;
 }
 
-// CustomEvent carries an opaque app-defined event forwarded across the call.
-// Delivery mode is determined by the channel (no redundant wire flag):
-// - Reliable: ReliableConn (QUIC stream 0 / TLS-TCP / WSS), data <= 4096 bytes.
-// - Unreliable: FlowEphemeral (flow 3), data <= 1100 bytes.
+// CustomEvent carries an opaque app-defined or reserved internal ("sys.*") event
+// forwarded across the call. Delivery mode is determined by the channel:
+// - Reliable: ReliableConn (QUIC stream 0 / TLS-TCP / WSS). Payloads <= 16 KiB
+//   travel as one frame (msg_id = 0, chunk_index = 0, more_chunks = false,
+//   zero wire overhead). Larger payloads up to 256 KiB are split into <= 16 KiB
+//   contiguous chunks (max 32 chunks, msg_id >= 1, name set only on chunk 0)
+//   and reassembled transparently before delivery.
+// - Unreliable: FlowEphemeral (flow 3), single frame only (msg_id = 0,
+//   chunk_index = 0, more_chunks = false), data <= 1100 bytes.
+// Event names starting with "sys." are reserved for SFU <-> SDK internal use
+// and must be rejected when sent by clients.
 message CustomEvent {
-  // Non-empty UTF-8 event name (1..=64 bytes).
+  // Non-empty UTF-8 event name (1..=64 bytes) on single-frame messages and
+  // chunk_index == 0; empty on continuation chunks (chunk_index > 0).
   string name = 1;
-  // Opaque event payload (not parsed by the SFU).
+  // Opaque event payload (single frame or chunk slice).
   bytes data = 2;
+  // 0 for single-frame messages; non-zero per-link message ID when chunked
+  // over ReliableConn. Always 0 on FlowEphemeral.
+  uint32 msg_id = 3;
+  // Zero-based contiguous chunk index within msg_id (0..=31).
+  uint32 chunk_index = 4;
+  // True when more chunks follow for msg_id; false on the final chunk and on
+  // single-frame messages.
+  bool more_chunks = 5;
 }
