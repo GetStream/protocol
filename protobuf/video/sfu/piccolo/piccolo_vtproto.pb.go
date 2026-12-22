@@ -310,17 +310,15 @@ func (m *Attach) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
 		i--
 		dAtA[i] = 0x42
 	}
-	if len(m.ActiveTracks) > 0 {
-		for iNdEx := len(m.ActiveTracks) - 1; iNdEx >= 0; iNdEx-- {
-			size, err := m.ActiveTracks[iNdEx].MarshalToSizedBufferVT(dAtA[:i])
-			if err != nil {
-				return 0, err
-			}
-			i -= size
-			i = encodeVarint(dAtA, i, uint64(size))
-			i--
-			dAtA[i] = 0x3a
+	if m.ActiveTracks != nil {
+		size, err := m.ActiveTracks.MarshalToSizedBufferVT(dAtA[:i])
+		if err != nil {
+			return 0, err
 		}
+		i -= size
+		i = encodeVarint(dAtA, i, uint64(size))
+		i--
+		dAtA[i] = 0x3a
 	}
 	if len(m.Codecs) > 0 {
 		var pksize2 int
@@ -1973,11 +1971,9 @@ func (m *Attach) SizeVT() (n int) {
 		}
 		n += 1 + sov(uint64(l)) + l
 	}
-	if len(m.ActiveTracks) > 0 {
-		for _, e := range m.ActiveTracks {
-			l = e.SizeVT()
-			n += 1 + l + sov(uint64(l))
-		}
+	if m.ActiveTracks != nil {
+		l = m.ActiveTracks.SizeVT()
+		n += 1 + l + sov(uint64(l))
 	}
 	if m.Subscribe != nil {
 		l = m.Subscribe.SizeVT()
@@ -3486,8 +3482,10 @@ func (m *Attach) UnmarshalVT(dAtA []byte) error {
 			if postIndex > l {
 				return io.ErrUnexpectedEOF
 			}
-			m.ActiveTracks = append(m.ActiveTracks, &Track{})
-			if err := m.ActiveTracks[len(m.ActiveTracks)-1].UnmarshalVT(dAtA[iNdEx:postIndex]); err != nil {
+			if m.ActiveTracks == nil {
+				m.ActiveTracks = &TrackList{}
+			}
+			if err := m.ActiveTracks.UnmarshalVT(dAtA[iNdEx:postIndex]); err != nil {
 				return err
 			}
 			iNdEx = postIndex
