@@ -83,8 +83,9 @@ func (DeliverResponse_Status) EnumDescriptor() ([]byte, []int) {
 // Events can arrive out of order. A MessageDeleted for an unknown message_id
 // is remembered for 3 days, and a later MessageNew with that id is IGNORED.
 // Events for a frozen or deleted channel are IGNORED, except ChannelFrozen and
-// ChannelDeleted, which are always handled: an unfreeze (frozen false) of a
-// frozen channel reopens it.
+// ChannelDeleted. A ChannelFrozen is applied only when its occurred_at_ms is
+// newer than the channel's last state change, so a late one never undoes a
+// newer one, and it never reopens a deleted channel.
 //
 // Chat retries a failed event for up to 30 minutes. The Router never drops an
 // event as stale (by occurred_at_ms) while it is inside the 3-day dedupe
@@ -102,7 +103,8 @@ type DeliverRequest struct {
 	IdempotencyKey string `protobuf:"bytes,1,opt,name=idempotency_key,json=idempotencyKey,proto3" json:"idempotency_key,omitempty"`
 	// Chat application id that owns the channel.
 	AppId string `protobuf:"bytes,2,opt,name=app_id,json=appId,proto3" json:"app_id,omitempty"`
-	// Bridged channel, as "type:id". Must be empty for UserDeleted, which is
+	// Bridged channel, as "type:id", where type is the bridge channel type
+	// "bridge". Must be empty for UserDeleted, which is
 	// app-level; the Router rejects a UserDeleted with a channel_cid with
 	// INVALID_ARGUMENT. Required for every other event.
 	ChannelCid string `protobuf:"bytes,3,opt,name=channel_cid,json=channelCid,proto3" json:"channel_cid,omitempty"`
@@ -411,7 +413,8 @@ type Attachment struct {
 	sizeCache     protoimpl.SizeCache
 	unknownFields protoimpl.UnknownFields
 
-	// Attachment kind: image, file, video or audio.
+	// Chat's attachment type, passed as is (for example image, file, video or
+	// audio).
 	Type string `protobuf:"bytes,1,opt,name=type,proto3" json:"type,omitempty"`
 	// URL the Router downloads the file from.
 	Url string `protobuf:"bytes,2,opt,name=url,proto3" json:"url,omitempty"`
@@ -541,8 +544,10 @@ func (x *MessageUpdated) GetText() string {
 	return ""
 }
 
-// MessageDeleted removes a previously sent message. If the Router has not seen
-// message_id yet, it remembers the delete for 3 days and IGNOREs a later
+// MessageDeleted reports a staff delete of a message. The Router cannot take
+// back a message already sent to WhatsApp; it stops one not sent yet, and
+// otherwise tells staff the recipient still sees it. If the Router has not
+// seen message_id yet, it remembers the delete for 3 days and IGNOREs a later
 // MessageNew with that id.
 type MessageDeleted struct {
 	state         protoimpl.MessageState
@@ -653,7 +658,9 @@ func (x *MessageRead) GetLastReadMessageId() string {
 
 // ChannelFrozen reports a change of the channel's frozen flag. Frozen means
 // the conversation is closed; other events for a frozen channel are IGNORED.
-// ChannelFrozen itself is always handled, so an unfreeze reopens the channel.
+// A ChannelFrozen is applied only when it is newer (by occurred_at_ms) than the
+// channel's last state change, and an unfreeze never reopens a deleted
+// channel.
 type ChannelFrozen struct {
 	state         protoimpl.MessageState
 	sizeCache     protoimpl.SizeCache
@@ -918,7 +925,8 @@ type SendTypingRequest struct {
 
 	// Chat application id that owns the channel.
 	AppId string `protobuf:"bytes,1,opt,name=app_id,json=appId,proto3" json:"app_id,omitempty"`
-	// Bridged channel, as "type:id".
+	// Bridged channel, as "type:id", where type is the bridge channel type
+	// "bridge".
 	ChannelCid string `protobuf:"bytes,2,opt,name=channel_cid,json=channelCid,proto3" json:"channel_cid,omitempty"`
 	// Chat user id of the staff member who is typing.
 	UserId string `protobuf:"bytes,3,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`

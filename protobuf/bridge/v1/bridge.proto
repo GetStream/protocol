@@ -42,8 +42,9 @@ service ChatBridge {
 // Events can arrive out of order. A MessageDeleted for an unknown message_id
 // is remembered for 3 days, and a later MessageNew with that id is IGNORED.
 // Events for a frozen or deleted channel are IGNORED, except ChannelFrozen and
-// ChannelDeleted, which are always handled: an unfreeze (frozen false) of a
-// frozen channel reopens it.
+// ChannelDeleted. A ChannelFrozen is applied only when its occurred_at_ms is
+// newer than the channel's last state change, so a late one never undoes a
+// newer one, and it never reopens a deleted channel.
 //
 // Chat retries a failed event for up to 30 minutes. The Router never drops an
 // event as stale (by occurred_at_ms) while it is inside the 3-day dedupe
@@ -57,7 +58,8 @@ message DeliverRequest {
   string idempotency_key = 1;
   // Chat application id that owns the channel.
   string app_id = 2;
-  // Bridged channel, as "type:id". Must be empty for UserDeleted, which is
+  // Bridged channel, as "type:id", where type is the bridge channel type
+  // "bridge". Must be empty for UserDeleted, which is
   // app-level; the Router rejects a UserDeleted with a channel_cid with
   // INVALID_ARGUMENT. Required for every other event.
   string channel_cid = 3;
@@ -101,7 +103,8 @@ message MessageNew {
 
 // Attachment is one file on a MessageNew.
 message Attachment {
-  // Attachment kind: image, file, video or audio.
+  // Chat's attachment type, passed as is (for example image, file, video or
+  // audio).
   string type = 1;
   // URL the Router downloads the file from.
   string url = 2;
@@ -121,8 +124,10 @@ message MessageUpdated {
   string text = 2;
 }
 
-// MessageDeleted removes a previously sent message. If the Router has not seen
-// message_id yet, it remembers the delete for 3 days and IGNOREs a later
+// MessageDeleted reports a staff delete of a message. The Router cannot take
+// back a message already sent to WhatsApp; it stops one not sent yet, and
+// otherwise tells staff the recipient still sees it. If the Router has not
+// seen message_id yet, it remembers the delete for 3 days and IGNOREs a later
 // MessageNew with that id.
 message MessageDeleted {
   // Chat message id of the deleted message.
@@ -140,7 +145,9 @@ message MessageRead {
 
 // ChannelFrozen reports a change of the channel's frozen flag. Frozen means
 // the conversation is closed; other events for a frozen channel are IGNORED.
-// ChannelFrozen itself is always handled, so an unfreeze reopens the channel.
+// A ChannelFrozen is applied only when it is newer (by occurred_at_ms) than the
+// channel's last state change, and an unfreeze never reopens a deleted
+// channel.
 message ChannelFrozen {
   // True when the channel was frozen, false when unfrozen.
   bool frozen = 1;
@@ -193,7 +200,8 @@ message DeliverResponse {
 message SendTypingRequest {
   // Chat application id that owns the channel.
   string app_id = 1;
-  // Bridged channel, as "type:id".
+  // Bridged channel, as "type:id", where type is the bridge channel type
+  // "bridge".
   string channel_cid = 2;
   // Chat user id of the staff member who is typing.
   string user_id = 3;
