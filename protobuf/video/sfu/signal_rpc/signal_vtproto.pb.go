@@ -252,6 +252,13 @@ func (m *FastJoinResponse) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
 		i -= len(m.unknownFields)
 		copy(dAtA[i:], m.unknownFields)
 	}
+	if len(m.SfuFrameMarker) > 0 {
+		i -= len(m.SfuFrameMarker)
+		copy(dAtA[i:], m.SfuFrameMarker)
+		i = encodeVarint(dAtA, i, uint64(len(m.SfuFrameMarker)))
+		i--
+		dAtA[i] = 0x4a
+	}
 	if m.Error != nil {
 		if marshalto, ok := interface{}(m.Error).(interface {
 			MarshalToSizedBufferVT([]byte) (int, error)
@@ -2209,6 +2216,10 @@ func (m *FastJoinResponse) SizeVT() (n int) {
 		}
 		n += 1 + l + sov(uint64(l))
 	}
+	l = len(m.SfuFrameMarker)
+	if l > 0 {
+		n += 1 + l + sov(uint64(l))
+	}
 	if m.unknownFields != nil {
 		n += len(m.unknownFields)
 	}
@@ -3757,6 +3768,40 @@ func (m *FastJoinResponse) UnmarshalVT(dAtA []byte) error {
 				if err := proto.Unmarshal(dAtA[iNdEx:postIndex], m.Error); err != nil {
 					return err
 				}
+			}
+			iNdEx = postIndex
+		case 9:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field SfuFrameMarker", wireType)
+			}
+			var byteLen int
+			for shift := uint(0); ; shift += 7 {
+				if shift >= 64 {
+					return ErrIntOverflow
+				}
+				if iNdEx >= l {
+					return io.ErrUnexpectedEOF
+				}
+				b := dAtA[iNdEx]
+				iNdEx++
+				byteLen |= int(b&0x7F) << shift
+				if b < 0x80 {
+					break
+				}
+			}
+			if byteLen < 0 {
+				return ErrInvalidLength
+			}
+			postIndex := iNdEx + byteLen
+			if postIndex < 0 {
+				return ErrInvalidLength
+			}
+			if postIndex > l {
+				return io.ErrUnexpectedEOF
+			}
+			m.SfuFrameMarker = append(m.SfuFrameMarker[:0], dAtA[iNdEx:postIndex]...)
+			if m.SfuFrameMarker == nil {
+				m.SfuFrameMarker = []byte{}
 			}
 			iNdEx = postIndex
 		default:

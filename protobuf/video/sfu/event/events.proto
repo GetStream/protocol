@@ -91,8 +91,8 @@ message SfuEvent {
 }
 
 // SendDtmf asks a SIP participant to play DTMF keys toward the phone as
-// RFC 4733 events. A receiver drops an event that does not name its own
-// user, session and call.
+// RFC 4733 events. A receiver drops the event unless user_id, session_id and
+// call_cid all name its own user, session and call.
 message SendDtmf {
   string user_id = 1;
   string session_id = 2;
@@ -102,7 +102,8 @@ message SendDtmf {
   // digits are the keys: 0-9, A-D, * and #, with w for a 0.5 s pause and
   // W for a 1 s pause.
   string digits = 4;
-  // call_cid is the call of the participant, as "type:id".
+  // call_cid is the call the participant is in, written as "type:id", and is
+  // never empty.
   string call_cid = 5;
 }
 
@@ -256,6 +257,19 @@ message JoinResponse {
   bool reconnected = 2;
   int32 fast_reconnect_deadline_seconds = 3;
   repeated models.PublishOption publish_options = 4;
+  // Marks the frames that the SFU makes itself (silence, blank key frames) on an
+  // end-to-end encrypted call. The SFU has no keys, so it sends them unencrypted
+  // with these bytes at the very end of the frame.
+  //
+  // Set only when the call is end-to-end encrypted and the client sent
+  // CLIENT_CAPABILITY_SFU_FRAME_MARKER. Empty means that no frame is marked.
+  //
+  // Treat it as opaque bytes of any length. It belongs to this SFU connection:
+  // during a migration the old and the new connection have different markers.
+  //
+  // A frame that ends with the marker is not encrypted. Remove the marker and
+  // decode the rest only if it is a known SFU-made frame, otherwise drop it.
+  bytes sfu_frame_marker = 5;
 }
 
 // ParticipantJoined is fired when a user joins a call
