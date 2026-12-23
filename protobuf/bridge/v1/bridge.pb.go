@@ -80,14 +80,21 @@ func (DeliverResponse_Status) EnumDescriptor() ([]byte, []int) {
 
 // DeliverRequest carries exactly one event for one bridged channel.
 //
-// Events can arrive out of order. A MessageDeleted for an unknown message_id
-// is remembered for 3 days, and a later MessageNew with that id is IGNORED.
-// Events for a frozen or deleted channel are IGNORED, except ChannelFrozen and
-// ChannelDeleted, which are still evaluated. Deleted wins: a ChannelFrozen is
-// applied only when its occurred_at_ms is newer than the channel's last state
-// change, so a late one never undoes a newer one, and it never reopens a
-// deleted channel. A repeat ChannelDeleted changes nothing. Like any event,
-// both are IGNORED for a channel that is not bridged.
+// Events can arrive out of order, so the Router keeps some state for each
+// channel.
+//
+//   - A MessageDeleted for a message_id the Router has not seen is remembered for
+//     3 days, and a later MessageNew with that id is IGNORED.
+//   - Once a channel is frozen or deleted, every event for it is IGNORED, except
+//     ChannelFrozen and ChannelDeleted. The Router still handles those two. An
+//     event it accepted before, that Chat wrote before the freeze or delete, is
+//     still sent.
+//   - A ChannelFrozen counts only when its occurred_at_ms is newer than the
+//     channel's last state change, so a late one never undoes a newer one. It
+//     never reopens a deleted channel.
+//   - A repeated ChannelDeleted changes nothing.
+//   - Like any other event, ChannelFrozen and ChannelDeleted are IGNORED for a
+//     channel that is not bridged.
 //
 // Chat retries a failed event for up to 30 minutes. The Router never drops an
 // event as stale (by occurred_at_ms) while it is inside the 3-day dedupe
@@ -97,11 +104,15 @@ type DeliverRequest struct {
 	sizeCache     protoimpl.SizeCache
 	unknownFields protoimpl.UnknownFields
 
-	// Deduplication key. The Router keeps keys for 3 days and answers repeats
-	// with STATUS_DUPLICATE, so retries never send twice. Opaque to the Router,
-	// which only compares keys: Chat gives retries of one event the same key and
-	// separate events different keys (a MessageUpdated key includes the edit
-	// time, so each edit is its own event).
+	// Deduplication key. Opaque to the Router, which only compares keys, within
+	// one app_id, channel_cid and event type. The Router keeps keys for 3 days
+	// and answers a repeated event with STATUS_DUPLICATE, so retries never send
+	// twice. MessageDeleted, ChannelFrozen and ChannelDeleted are not
+	// deduplicated: a repeat is answered as the first was and changes nothing.
+	// An event for a closed or unbridged channel is IGNORED before its key is
+	// read. Chat gives retries of one event the same key and separate events
+	// different keys (a MessageUpdated key includes the edit time, so each edit
+	// is its own event).
 	IdempotencyKey string `protobuf:"bytes,1,opt,name=idempotency_key,json=idempotencyKey,proto3" json:"idempotency_key,omitempty"`
 	// Chat application id that owns the channel.
 	AppId string `protobuf:"bytes,2,opt,name=app_id,json=appId,proto3" json:"app_id,omitempty"`
@@ -113,7 +124,9 @@ type DeliverRequest struct {
 	// When the event happened in Chat, in Unix milliseconds. Used to order
 	// events that arrive out of order.
 	OccurredAtMs int64 `protobuf:"varint,4,opt,name=occurred_at_ms,json=occurredAtMs,proto3" json:"occurred_at_ms,omitempty"`
-	// The event. Exactly one must be set.
+	// The event. Exactly one must be set. A Router that does not know the event
+	// answers STATUS_IGNORED, and Chat counts that as success, so deploy the
+	// Router before a caller sends a new event type.
 	//
 	// Types that are assignable to Event:
 	//
@@ -322,7 +335,8 @@ type MessageNew struct {
 	// context.message_id. Empty when not a reply.
 	ReplyToMessageId string `protobuf:"bytes,5,opt,name=reply_to_message_id,json=replyToMessageId,proto3" json:"reply_to_message_id,omitempty"`
 	// Opaque value passed to Meta as biz_opaque_callback_data and returned on
-	// status webhooks. Empty when not set.
+	// status webhooks. Empty when not set. Reserved for a later caller: no
+	// caller sets it yet, and the Router passes it through as it is.
 	CallbackData string `protobuf:"bytes,6,opt,name=callback_data,json=callbackData,proto3" json:"callback_data,omitempty"`
 	// Silent message: do not notify the recipient where the network allows it.
 	Silent bool `protobuf:"varint,7,opt,name=silent,proto3" json:"silent,omitempty"`
@@ -415,14 +429,17 @@ type Attachment struct {
 	sizeCache     protoimpl.SizeCache
 	unknownFields protoimpl.UnknownFields
 
-	// Chat's attachment type, passed as is (for example image, file, video or
-	// audio).
+	// Chat's attachment type, for example image, file, video or audio. The
+	// Router does not read it.
 	Type string `protobuf:"bytes,1,opt,name=type,proto3" json:"type,omitempty"`
-	// URL the Router downloads the file from.
+	// URL of the file. The Router sends it to the recipient as a link after the
+	// message text, and never downloads it, so it must be a URL the recipient
+	// may open.
 	Url string `protobuf:"bytes,2,opt,name=url,proto3" json:"url,omitempty"`
-	// MIME type, for example image/jpeg.
+	// MIME type, for example image/jpeg. Empty when Chat does not know it. The
+	// Router does not read it.
 	MimeType string `protobuf:"bytes,3,opt,name=mime_type,json=mimeType,proto3" json:"mime_type,omitempty"`
-	// File name shown to the recipient.
+	// File name, the attachment's title in Chat. The Router does not read it.
 	Name string `protobuf:"bytes,4,opt,name=name,proto3" json:"name,omitempty"`
 }
 
@@ -486,9 +503,9 @@ func (x *Attachment) GetName() string {
 	return ""
 }
 
-// MessageUpdated is a staff edit of a message. The external network may not
-// take an edit (WhatsApp cannot edit a business message), in which case the
-// Router tells staff the recipient still sees the original.
+// MessageUpdated is a staff edit of a message. Some external networks take no
+// edits: WhatsApp cannot edit a business message. The Router then tells staff
+// that the recipient still sees the original.
 type MessageUpdated struct {
 	state         protoimpl.MessageState
 	sizeCache     protoimpl.SizeCache
@@ -547,10 +564,10 @@ func (x *MessageUpdated) GetText() string {
 }
 
 // MessageDeleted reports a staff delete of a message. The Router cannot take
-// back a message already sent to WhatsApp; it stops one not sent yet, and
-// otherwise tells staff the recipient still sees it. If the Router has not
-// seen message_id yet, it remembers the delete for 3 days and IGNOREs a later
-// MessageNew with that id.
+// back a message already sent to WhatsApp. It stops a message that is not sent
+// yet, and for one already sent it tells staff that the recipient still sees
+// it. If the Router has not seen message_id yet, it remembers the delete for 3
+// days and answers a later MessageNew with that id IGNORED.
 type MessageDeleted struct {
 	state         protoimpl.MessageState
 	sizeCache     protoimpl.SizeCache
@@ -599,8 +616,9 @@ func (x *MessageDeleted) GetMessageId() string {
 	return ""
 }
 
-// MessageRead tells the Router that a staff user read the channel up to a
-// message, so it can send a read receipt.
+// MessageRead tells the Router that a member read the channel up to a
+// message. The Router sends a read receipt for staff reads and ignores the
+// bridged person's own read.
 type MessageRead struct {
 	state         protoimpl.MessageState
 	sizeCache     protoimpl.SizeCache
@@ -658,12 +676,11 @@ func (x *MessageRead) GetLastReadMessageId() string {
 	return ""
 }
 
-// ChannelFrozen reports a change of the channel's frozen flag. Frozen means
-// the conversation is closed; other events for a frozen channel are IGNORED.
-// ChannelFrozen and ChannelDeleted are still evaluated (see DeliverRequest): a
-// ChannelFrozen is applied only when it is newer (by occurred_at_ms) than the
-// channel's last state change, and an unfreeze never reopens a deleted
-// channel.
+// ChannelFrozen reports a change of the channel's frozen flag. Frozen means the
+// conversation is closed, so other events for a frozen channel are IGNORED.
+// ChannelFrozen itself still counts (see DeliverRequest), but only when it is
+// newer (by occurred_at_ms) than the channel's last state change, and an
+// unfreeze never reopens a deleted channel.
 type ChannelFrozen struct {
 	state         protoimpl.MessageState
 	sizeCache     protoimpl.SizeCache
@@ -811,7 +828,9 @@ type MessageReaction struct {
 
 	// Chat message id the reaction is on.
 	MessageId string `protobuf:"bytes,1,opt,name=message_id,json=messageId,proto3" json:"message_id,omitempty"`
-	// Reaction emoji.
+	// Chat's reaction type: a default type (like, love, haha, wow, sad) or an
+	// emoji. The Router sends WhatsApp the matching emoji and drops a type that
+	// has none.
 	Emoji string `protobuf:"bytes,2,opt,name=emoji,proto3" json:"emoji,omitempty"`
 	// True when the reaction was removed, false when added.
 	Removed bool `protobuf:"varint,3,opt,name=removed,proto3" json:"removed,omitempty"`
