@@ -3080,6 +3080,9 @@ components:
         broadcasting:
           $ref: '#/components/schemas/BroadcastSettingsRequest'
           x-stream-index: "012"
+        delivery:
+          $ref: '#/components/schemas/DeliverySettingsRequest'
+          x-stream-index: "020"
         encryption:
           $ref: '#/components/schemas/EncryptionSettingsRequest'
           x-stream-index: "017"
@@ -3140,6 +3143,9 @@ components:
         broadcasting:
           $ref: '#/components/schemas/BroadcastSettingsResponse'
           x-stream-index: "003"
+        delivery:
+          $ref: '#/components/schemas/DeliverySettingsResponse'
+          x-stream-index: "021"
         encryption:
           $ref: '#/components/schemas/EncryptionSettingsResponse'
           x-stream-index: "017"
@@ -5284,6 +5290,28 @@ components:
       required:
       - duration
       title: DeleteTranscriptionResponse
+      type: object
+    DeliverySettingsRequest:
+      description: Controls how viewers receive a livestream
+      properties:
+        webrtc_viewers:
+          $ref: '#/components/schemas/WebRTCViewersSettingsRequest'
+          description: 'Range of WebRTC viewers to keep before new viewers get HLS.
+            Replaced as a whole on every update: send the full range each time'
+          title: WebRTC viewers
+          x-stream-index: "004"
+      title: DeliverySettingsRequest
+      type: object
+    DeliverySettingsResponse:
+      description: DeliverySettings is the payload for how viewers receive a livestream
+      properties:
+        webrtc_viewers:
+          $ref: '#/components/schemas/WebRTCViewersSettingsResponse'
+          description: Range of WebRTC viewers to keep before new viewers get HLS.
+            The range is off when absent
+          title: WebRTC viewers
+          x-stream-index: "004"
+      title: DeliverySettingsResponse
       type: object
     DeliveryZoneSegment:
       properties:
@@ -13951,6 +13979,67 @@ components:
       - address
       title: WHIPIngress
       type: object
+    WebRTCViewersSettingsRequest:
+      description: Range of WebRTC viewers to keep before new viewers get HLS. Applies
+        while the call broadcasts HLS, to viewers whose SDK joins with HLS playback
+        enabled. Viewers already on WebRTC are never moved
+      properties:
+        enabled:
+          description: Whether the range is on. Defaults to true when webrtc_viewers
+            is sent
+          title: Enabled
+          type: boolean
+          x-stream-index: "001"
+        max:
+          description: 'New viewers get HLS once the call has this many WebRTC participants.
+            Must be greater than or equal to min. Approximate when many viewers join
+            at once. When omitted, Stream decides for each new viewer above min. Stream
+            has its own limit above min, so a high max does not keep more viewers
+            on WebRTC: raise min for that'
+          format: int32
+          minimum: 0
+          title: Max
+          type: integer
+          x-stream-index: "003"
+        min:
+          description: New viewers join over WebRTC while the call has fewer WebRTC
+            participants than this, except a viewer whose SDK asks for HLS after a
+            failed WebRTC join. Defaults to 500
+          format: int32
+          minimum: 0
+          title: Min
+          type: integer
+          x-stream-index: "002"
+      title: WebRTCViewersSettingsRequest
+      type: object
+    WebRTCViewersSettingsResponse:
+      description: 'Range of WebRTC viewers kept before new viewers get HLS, as stored:
+        a field that was not set is absent'
+      properties:
+        enabled:
+          description: Whether the range is on. True when absent
+          title: Enabled
+          type: boolean
+          x-stream-index: "001"
+        max:
+          description: 'New viewers get HLS once the call has this many WebRTC participants.
+            When absent, Stream decides for each new viewer above min. Stream has
+            its own limit above min, so a high max does not keep more viewers on WebRTC:
+            raise min for that'
+          format: int32
+          title: Max
+          type: integer
+          x-stream-index: "003"
+        min:
+          description: New viewers join over WebRTC while the call has fewer WebRTC
+            participants than this, except a viewer whose SDK asks for HLS after a
+            failed WebRTC join. 500 when absent
+          format: int32
+          title: Min
+          type: integer
+          x-stream-index: "002"
+      title: WebRTCViewersSettingsResponse
+      type: object
   securitySchemes:
     JWT:
       description: |
@@ -13992,7 +14081,7 @@ components:
       type: apiKey
 info:
   title: Stream API
-  version: v242.8.2
+  version: v242.8.3
   x-stream-breaking-change-lines:
     AI-1473 (2026-10-20):
       go:
