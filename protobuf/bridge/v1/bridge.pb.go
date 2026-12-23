@@ -83,7 +83,7 @@ func (DeliverResponse_Status) EnumDescriptor() ([]byte, []int) {
 // Events can arrive out of order. A MessageDeleted for an unknown message_id
 // is remembered for 3 days, and a later MessageNew with that id is IGNORED.
 // Events for a frozen or deleted channel are IGNORED, except ChannelFrozen and
-// ChannelDeleted, which are always handled. Deleted wins: a ChannelFrozen is
+// ChannelDeleted, which are still evaluated. Deleted wins: a ChannelFrozen is
 // applied only when its occurred_at_ms is newer than the channel's last state
 // change, so a late one never undoes a newer one, and it never reopens a
 // deleted channel. A repeat ChannelDeleted changes nothing. Like any event,
@@ -660,7 +660,7 @@ func (x *MessageRead) GetLastReadMessageId() string {
 
 // ChannelFrozen reports a change of the channel's frozen flag. Frozen means
 // the conversation is closed; other events for a frozen channel are IGNORED.
-// ChannelFrozen and ChannelDeleted are always handled (see DeliverRequest): a
+// ChannelFrozen and ChannelDeleted are still evaluated (see DeliverRequest): a
 // ChannelFrozen is applied only when it is newer (by occurred_at_ms) than the
 // channel's last state change, and an unfreeze never reopens a deleted
 // channel.
