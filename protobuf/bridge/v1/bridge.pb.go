@@ -85,11 +85,16 @@ func (DeliverResponse_Status) EnumDescriptor() ([]byte, []int) {
 //
 //   - A MessageDeleted for a message_id the Router has not seen is remembered for
 //     3 days, and a later MessageNew with that id is IGNORED.
-//   - Once a channel is frozen or deleted, an event Chat wrote after that (by
-//     occurred_at_ms) is IGNORED, except ChannelFrozen and ChannelDeleted, which
-//     the Router still handles. An event Chat wrote before the freeze or delete
-//     is still accepted and sent, also when it arrives, or its turn to be sent
-//     comes, after the freeze or delete.
+//   - An event Chat wrote while the channel was frozen (occurred_at_ms at or
+//     after the freeze, before the unfreeze) is IGNORED, also when it arrives
+//     after the unfreeze. Chat can write in a frozen channel (UseFrozenChannel),
+//     so this case is real. The Router remembers only the latest freeze.
+//   - Once a channel is deleted, an event Chat wrote at or after the delete is
+//     IGNORED.
+//   - ChannelFrozen and ChannelDeleted are never IGNORED by the two rules above.
+//     An event Chat wrote before the freeze or delete is still accepted and sent,
+//     also when it arrives, or its turn to be sent comes, after the freeze or
+//     delete.
 //   - A ChannelFrozen counts only when its occurred_at_ms is newer than the
 //     channel's last state change, so a late one never undoes a newer one. It
 //     never reopens a deleted channel.
@@ -111,10 +116,10 @@ type DeliverRequest struct {
 	// twice. ChannelFrozen and ChannelDeleted are not deduplicated: a repeat is
 	// answered ACCEPTED and changes nothing.
 	// An event for an unbridged channel, or one other than ChannelFrozen and
-	// ChannelDeleted that Chat wrote after the channel was frozen or deleted, is
-	// IGNORED before its key is read. Chat gives retries of one event the same key and separate events
-	// different keys (a MessageUpdated key includes the edit time, so each edit
-	// is its own event).
+	// ChannelDeleted that Chat wrote while the channel was frozen or after it was
+	// deleted, is IGNORED before its key is read. Chat gives retries of one event
+	// the same key and separate events different keys (a MessageUpdated key
+	// includes the edit time, so each edit is its own event).
 	IdempotencyKey string `protobuf:"bytes,1,opt,name=idempotency_key,json=idempotencyKey,proto3" json:"idempotency_key,omitempty"`
 	// Chat application id that owns the channel.
 	AppId string `protobuf:"bytes,2,opt,name=app_id,json=appId,proto3" json:"app_id,omitempty"`
