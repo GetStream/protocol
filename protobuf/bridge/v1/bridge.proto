@@ -1,0 +1,256 @@
+syntax = "proto3";
+
+package stream.bridge.v1;
+
+option csharp_namespace = "Stream.Bridge.V1";
+option go_package = "github.com/GetStream/protocol/protobuf/bridge/v1";
+option java_multiple_files = true;
+option java_outer_classname = "BridgeV1";
+
+// ChatBridge is served by the Router and called by Chat shards. Chat sends
+// staff messages and channel events for bridged (for example WhatsApp)
+// channels; the Router forwards them to the external network.
+//
+// The caller's identity is not part of any request. It comes from the
+// X-Stream-Client-Spiffe-Id header set by the mTLS load balancer, which
+// overwrites any value the caller sends. The Router reads the header only on a
+// connection from the address ranges it is configured with for the load
+// balancer, and refuses a call from any other address with PERMISSION_DENIED.
+// A range can be shared with other load balancers, so this check does not prove
+// which proxy sent the call; the deployment must route nothing else to the
+// port. The Router then accepts only the SPIFFE ids of the Chat shards it is
+// configured with: a call with an empty or missing header is refused with
+// UNAUTHENTICATED, and one with any other id with PERMISSION_DENIED. The id
+// says the caller is Chat; it does not authorize a particular app.
+//
+// Business refusals (opted out, messaging window closed, number not owned) are
+// not gRPC errors. The Router accepts the event and counts the refused send.
+// When a staff message is refused or fails, the Router sets the custom field
+// bridge_delivery on it ({"status": "not_delivered", "reason": ...}), and it
+// posts a Chat system message when the conversation state changes. Chat sends
+// MessageUpdated only when a message's text changed, so this field write does
+// not come back as one.
+// gRPC errors mean the event was not handled.
+//
+// Results come back through Chat itself: delivered and read use Chat's own
+// receipts, and a late per-message WhatsApp failure becomes a Chat system
+// message that quotes the failed message. Chat retries Deliver on
+// UNAVAILABLE, DEADLINE_EXCEEDED and RESOURCE_EXHAUSTED; any other error is
+// permanent. SendTyping is never retried.
+service ChatBridge {
+  // Deliver sends one event per call. The Router answers as soon as the event
+  // is queued; results reach Chat later as receipts or system messages.
+  rpc Deliver(DeliverRequest) returns (DeliverResponse);
+
+  // SendTyping forwards a typing indicator. Best effort: not stored, not
+  // retried, not deduplicated.
+  rpc SendTyping(SendTypingRequest) returns (SendTypingResponse);
+}
+
+// DeliverRequest carries exactly one event for one bridged channel.
+//
+// Events can arrive out of order, so the Router keeps some state for each
+// channel.
+//
+// - A MessageDeleted for a message_id the Router has not seen is remembered for
+//   3 days, and a later MessageNew with that id is IGNORED.
+// - An event Chat wrote while the channel was frozen (occurred_at_ms at or
+//   after the latest freeze, before the unfreeze that followed it) is IGNORED,
+//   also when it arrives after the unfreeze. Chat can write in a frozen channel
+//   (UseFrozenChannel), so this case is real. The Router remembers only the
+//   latest freeze.
+// - Once a channel is deleted, an event Chat wrote at or after the delete is
+//   IGNORED. ChannelFrozen and ChannelDeleted are not: on a deleted channel
+//   they change nothing.
+// - ChannelFrozen and ChannelDeleted are never IGNORED by the freeze rule.
+//   An event Chat wrote before the freeze or delete is still accepted and
+//   sent, also when it arrives, or its turn to be sent comes, after the
+//   freeze or delete.
+// - A ChannelFrozen counts only when its occurred_at_ms is newer than the
+//   channel's last state change, so a late one never undoes a newer one. It
+//   never reopens a deleted channel.
+// - A repeated ChannelDeleted changes nothing.
+// - Like any other event, ChannelFrozen and ChannelDeleted are IGNORED for a
+//   channel that is not bridged.
+//
+// Chat retries a failed event for up to 30 minutes. The Router never drops an
+// event as stale (by occurred_at_ms) while it is inside the 3-day dedupe
+// window, so a late retry is still handled.
+message DeliverRequest {
+  // Deduplication key. Opaque to the Router, which compares keys only within
+  // one app_id, channel_cid and event type. The Router keeps keys for 3 days
+  // and answers a repeated event with STATUS_DUPLICATE, so retries never send
+  // twice. ChannelFrozen and ChannelDeleted are not deduplicated: a repeat is
+  // answered ACCEPTED and changes nothing.
+  // An event for an unbridged channel, or one other than ChannelFrozen and
+  // ChannelDeleted that Chat wrote while the channel was frozen, or at or after
+  // its delete, is IGNORED before its key is read. Chat gives retries of one
+  // event the same key and separate events different keys (a MessageUpdated
+  // key includes the edit time, so each edit is its own event).
+  string idempotency_key = 1;
+  // Chat application id that owns the channel.
+  string app_id = 2;
+  // Bridged channel, as "type:id", where type is the bridge channel type
+  // "bridge". Must be empty for UserDeleted, which is
+  // app-level; the Router rejects a UserDeleted with a channel_cid with
+  // INVALID_ARGUMENT. Required for every other event.
+  string channel_cid = 3;
+  // When the event happened in Chat, in Unix milliseconds. Used to order
+  // events that arrive out of order.
+  int64 occurred_at_ms = 4;
+
+  // The event. Exactly one must be set. A Router that does not know the event
+  // answers STATUS_IGNORED, and Chat counts that as success, so deploy the
+  // Router before a caller sends a new event type.
+  oneof event {
+    MessageNew message_new = 10;
+    MessageDeleted message_deleted = 11;
+    MessageRead message_read = 12;
+    ChannelFrozen channel_frozen = 13;
+    ChannelDeleted channel_deleted = 14;
+    UserDeleted user_deleted = 15;
+    MessageReaction message_reaction = 16;
+    MessageUpdated message_updated = 17;
+  }
+}
+
+// MessageNew is a new staff message to send to the external user.
+message MessageNew {
+  // Chat message id. Delivered and read come back as Chat receipts for it; a
+  // late failure comes back as a system message quoting it.
+  string message_id = 1;
+  // Chat user id of the staff member who sent the message.
+  string sender_user_id = 2;
+  // Message text.
+  string text = 3;
+  // Files attached to the message, in display order.
+  repeated Attachment attachments = 4;
+  // Chat message id this message replies to; becomes the WhatsApp
+  // context.message_id. Empty when not a reply.
+  string reply_to_message_id = 5;
+  // Opaque value passed to Meta as biz_opaque_callback_data and returned on
+  // status webhooks. Empty when not set. Reserved for a later caller: no
+  // caller sets it yet, and the Router passes it through as it is.
+  string callback_data = 6;
+  // Silent message: do not notify the recipient where the network allows it.
+  bool silent = 7;
+}
+
+// Attachment is one file on a MessageNew.
+message Attachment {
+  // Chat's attachment type, for example image, file, video or audio. The
+  // Router does not read it.
+  string type = 1;
+  // URL of the file. The Router sends it to the recipient as a link after the
+  // message text, and never downloads it, so it must be a URL the recipient
+  // may open.
+  string url = 2;
+  // MIME type, for example image/jpeg. Empty when Chat does not know it. The
+  // Router does not read it.
+  string mime_type = 3;
+  // File name, the attachment's title in Chat. The Router does not read it.
+  string name = 4;
+}
+
+// MessageUpdated is a staff edit of a message. Some external networks take no
+// edits: WhatsApp cannot edit a business message. The Router then tells staff
+// that the recipient still sees the original.
+message MessageUpdated {
+  // Chat message id of the edited message.
+  string message_id = 1;
+  // The message text after the edit.
+  string text = 2;
+}
+
+// MessageDeleted reports a staff delete of a message. The Router cannot take
+// back a message already sent to WhatsApp. It stops a message that is not sent
+// yet, and for one already sent it tells staff that the recipient still sees
+// it. If the Router has not seen message_id yet, it remembers the delete for 3
+// days and answers a later MessageNew with that id IGNORED.
+message MessageDeleted {
+  // Chat message id of the deleted message.
+  string message_id = 1;
+}
+
+// MessageRead tells the Router that a member read the channel up to a
+// message. The Router sends a read receipt for staff reads and ignores the
+// bridged person's own read.
+message MessageRead {
+  // Chat user id of the reader.
+  string user_id = 1;
+  // Chat message id of the newest message the user has read.
+  string last_read_message_id = 2;
+}
+
+// ChannelFrozen reports a change of the channel's frozen flag. Frozen means the
+// conversation is closed, so other events Chat wrote while the channel was
+// frozen are IGNORED.
+// ChannelFrozen itself is never IGNORED by the freeze or delete rule (see
+// DeliverRequest). It counts only when it is newer (by occurred_at_ms) than
+// the channel's last state change, and on a deleted channel it changes
+// nothing, so an unfreeze never reopens it.
+message ChannelFrozen {
+  // True when the channel was frozen, false when unfrozen.
+  bool frozen = 1;
+}
+
+// ChannelDeleted reports that the channel was deleted. Other events Chat wrote
+// at or after the delete are IGNORED; a later ChannelFrozen changes nothing.
+message ChannelDeleted {
+}
+
+// UserDeleted reports that a Chat user was deleted. It is app-level:
+// DeliverRequest.channel_cid must be empty, or the Router rejects the call with
+// INVALID_ARGUMENT.
+message UserDeleted {
+  // Chat user id of the deleted user.
+  string user_id = 1;
+}
+
+// MessageReaction adds or removes a staff reaction on a message.
+message MessageReaction {
+  // Chat message id the reaction is on.
+  string message_id = 1;
+  // Chat's reaction type: a default type (like, love, haha, wow, sad) or an
+  // emoji. The Router sends WhatsApp the matching emoji and drops a type that
+  // has none.
+  string emoji = 2;
+  // True when the reaction was removed, false when added.
+  bool removed = 3;
+}
+
+// DeliverResponse reports how the Router handled the event. Chat treats every
+// status as success; DUPLICATE and IGNORED only feed metrics.
+message DeliverResponse {
+  // Status is the outcome of Deliver.
+  enum Status {
+    STATUS_UNSPECIFIED = 0;
+    // Queued by the Router; results reach Chat later as receipts or system
+    // messages.
+    STATUS_ACCEPTED = 1;
+    // This idempotency_key was already seen in the last 3 days.
+    STATUS_DUPLICATE = 2;
+    // Dropped on purpose: for example the channel is not bridged, was frozen
+    // when Chat wrote the event or deleted at or before it, or the message was
+    // already deleted.
+    STATUS_IGNORED = 3;
+  }
+
+  // Outcome of the call.
+  Status status = 1;
+}
+
+// SendTypingRequest forwards a staff typing indicator.
+message SendTypingRequest {
+  // Chat application id that owns the channel.
+  string app_id = 1;
+  // Bridged channel, as "type:id", where type is the bridge channel type
+  // "bridge".
+  string channel_cid = 2;
+  // Chat user id of the staff member who is typing.
+  string user_id = 3;
+}
+
+// SendTypingResponse is empty.
+message SendTypingResponse {
+}
