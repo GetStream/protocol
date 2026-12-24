@@ -60,11 +60,12 @@ service ChatBridge {
 //   (UseFrozenChannel), so this case is real. The Router remembers only the
 //   latest freeze.
 // - Once a channel is deleted, an event Chat wrote at or after the delete is
-//   IGNORED, a ChannelFrozen included.
-// - ChannelFrozen is never IGNORED by the freeze rule, and ChannelDeleted by
-//   neither rule. An event Chat wrote before the freeze or delete is still
-//   accepted and sent, also when it arrives, or its turn to be sent comes,
-//   after the freeze or delete.
+//   IGNORED. ChannelFrozen and ChannelDeleted are not: on a deleted channel
+//   they change nothing.
+// - ChannelFrozen and ChannelDeleted are never IGNORED by the freeze rule.
+//   An event Chat wrote before the freeze or delete is still accepted and
+//   sent, also when it arrives, or its turn to be sent comes, after the
+//   freeze or delete.
 // - A ChannelFrozen counts only when its occurred_at_ms is newer than the
 //   channel's last state change, so a late one never undoes a newer one. It
 //   never reopens a deleted channel.
@@ -184,16 +185,16 @@ message MessageRead {
 // ChannelFrozen reports a change of the channel's frozen flag. Frozen means the
 // conversation is closed, so other events Chat wrote while the channel was
 // frozen are IGNORED.
-// ChannelFrozen itself still counts (see DeliverRequest), but only when it is
-// newer (by occurred_at_ms) than the channel's last state change, and an
-// unfreeze never reopens a deleted channel.
+// ChannelFrozen itself is never IGNORED (see DeliverRequest). It counts only
+// when it is newer (by occurred_at_ms) than the channel's last state change,
+// and on a deleted channel it changes nothing, so an unfreeze never reopens it.
 message ChannelFrozen {
   // True when the channel was frozen, false when unfrozen.
   bool frozen = 1;
 }
 
-// ChannelDeleted reports that the channel was deleted. Events Chat wrote at or
-// after the delete are IGNORED, a later unfreeze included.
+// ChannelDeleted reports that the channel was deleted. Other events Chat wrote
+// at or after the delete are IGNORED; a later ChannelFrozen changes nothing.
 message ChannelDeleted {
 }
 
