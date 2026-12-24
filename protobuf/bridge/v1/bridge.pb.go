@@ -30,8 +30,8 @@ const (
 	DeliverResponse_STATUS_ACCEPTED DeliverResponse_Status = 1
 	// This idempotency_key was already seen in the last 3 days.
 	DeliverResponse_STATUS_DUPLICATE DeliverResponse_Status = 2
-	// Dropped on purpose: for example the channel is not bridged, is frozen or
-	// deleted, or the message was already deleted.
+	// Dropped on purpose: for example the channel is not bridged, was frozen or
+	// deleted before Chat wrote the event, or the message was already deleted.
 	DeliverResponse_STATUS_IGNORED DeliverResponse_Status = 3
 )
 
@@ -85,10 +85,11 @@ func (DeliverResponse_Status) EnumDescriptor() ([]byte, []int) {
 //
 //   - A MessageDeleted for a message_id the Router has not seen is remembered for
 //     3 days, and a later MessageNew with that id is IGNORED.
-//   - Once a channel is frozen or deleted, every event for it is IGNORED, except
-//     ChannelFrozen and ChannelDeleted. The Router still handles those two. An
-//     event it accepted before, that Chat wrote before the freeze or delete, is
-//     still sent.
+//   - Once a channel is frozen or deleted, an event Chat wrote after that (by
+//     occurred_at_ms) is IGNORED, except ChannelFrozen and ChannelDeleted, which
+//     the Router still handles. An event Chat wrote before the freeze or delete
+//     is still accepted and sent, also when it arrives, or its turn to be sent
+//     comes, after the freeze or delete.
 //   - A ChannelFrozen counts only when its occurred_at_ms is newer than the
 //     channel's last state change, so a late one never undoes a newer one. It
 //     never reopens a deleted channel.
@@ -104,7 +105,7 @@ type DeliverRequest struct {
 	sizeCache     protoimpl.SizeCache
 	unknownFields protoimpl.UnknownFields
 
-	// Deduplication key. Opaque to the Router, which only compares keys, within
+	// Deduplication key. Opaque to the Router, which compares keys only within
 	// one app_id, channel_cid and event type. The Router keeps keys for 3 days
 	// and answers a repeated event with STATUS_DUPLICATE, so retries never send
 	// twice. ChannelFrozen and ChannelDeleted are not deduplicated: a repeat is
@@ -677,7 +678,8 @@ func (x *MessageRead) GetLastReadMessageId() string {
 }
 
 // ChannelFrozen reports a change of the channel's frozen flag. Frozen means the
-// conversation is closed, so other events for a frozen channel are IGNORED.
+// conversation is closed, so other events Chat wrote after the freeze are
+// IGNORED.
 // ChannelFrozen itself still counts (see DeliverRequest), but only when it is
 // newer (by occurred_at_ms) than the channel's last state change, and an
 // unfreeze never reopens a deleted channel.
@@ -729,8 +731,8 @@ func (x *ChannelFrozen) GetFrozen() bool {
 	return false
 }
 
-// ChannelDeleted reports that the channel was deleted. Later events for it are
-// IGNORED, a later unfreeze included.
+// ChannelDeleted reports that the channel was deleted. Events Chat wrote after
+// the delete are IGNORED, a later unfreeze included.
 type ChannelDeleted struct {
 	state         protoimpl.MessageState
 	sizeCache     protoimpl.SizeCache
