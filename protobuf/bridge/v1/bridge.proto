@@ -13,18 +13,21 @@ option java_outer_classname = "BridgeV1";
 //
 // The caller's identity is not part of any request. It comes from the
 // X-Stream-Client-Spiffe-Id header set by the mTLS load balancer, which
-// overwrites any value the caller sends. The header is proof only once the
-// server checks it: the Router accepts only the SPIFFE ids of the Chat shards
-// it is configured with. A call with an empty or missing header is refused
-// with UNAUTHENTICATED, and one with any other id with PERMISSION_DENIED. The
-// id says the caller is Chat; it does not authorize a particular app.
+// overwrites any value the caller sends. The Router reads the header only on a
+// connection from the load balancer's own addresses, and refuses a call from
+// any other address with PERMISSION_DENIED. It then accepts only the SPIFFE ids
+// of the Chat shards it is configured with: a call with an empty or missing
+// header is refused with UNAUTHENTICATED, and one with any other id with
+// PERMISSION_DENIED. The id says the caller is Chat; it does not authorize a
+// particular app.
 //
 // Business refusals (opted out, messaging window closed, number not owned) are
 // not gRPC errors. The Router accepts the event and counts the refused send.
-// When a staff message is not sent, the Router sets the custom field
+// When a staff message is refused or fails, the Router sets the custom field
 // bridge_delivery on it ({"status": "not_delivered", "reason": ...}), and it
-// posts a Chat system message when the conversation state changes. That field
-// write does not change the text, so it never comes back as a MessageUpdated.
+// posts a Chat system message when the conversation state changes. Chat sends
+// MessageUpdated only when a message's text changed, so this field write does
+// not come back as one.
 // gRPC errors mean the event was not handled.
 //
 // Results come back through Chat itself: delivered and read use Chat's own
@@ -49,10 +52,11 @@ service ChatBridge {
 //
 // - A MessageDeleted for a message_id the Router has not seen is remembered for
 //   3 days, and a later MessageNew with that id is IGNORED.
-// - Once a channel is frozen or deleted, every event for it is IGNORED, except
-//   ChannelFrozen and ChannelDeleted. The Router still handles those two. An
-//   event it accepted before, that Chat wrote before the freeze or delete, is
-//   still sent.
+// - Once a channel is frozen or deleted, an event Chat wrote after that (by
+//   occurred_at_ms) is IGNORED, except ChannelFrozen and ChannelDeleted, which
+//   the Router still handles. An event Chat wrote before the freeze or delete
+//   is still accepted and sent, also when it arrives, or its turn to be sent
+//   comes, after the freeze or delete.
 // - A ChannelFrozen counts only when its occurred_at_ms is newer than the
 //   channel's last state change, so a late one never undoes a newer one. It
 //   never reopens a deleted channel.
@@ -64,7 +68,7 @@ service ChatBridge {
 // event as stale (by occurred_at_ms) while it is inside the 3-day dedupe
 // window, so a late retry is still handled.
 message DeliverRequest {
-  // Deduplication key. Opaque to the Router, which only compares keys, within
+  // Deduplication key. Opaque to the Router, which compares keys only within
   // one app_id, channel_cid and event type. The Router keeps keys for 3 days
   // and answers a repeated event with STATUS_DUPLICATE, so retries never send
   // twice. ChannelFrozen and ChannelDeleted are not deduplicated: a repeat is
@@ -169,7 +173,8 @@ message MessageRead {
 }
 
 // ChannelFrozen reports a change of the channel's frozen flag. Frozen means the
-// conversation is closed, so other events for a frozen channel are IGNORED.
+// conversation is closed, so other events Chat wrote after the freeze are
+// IGNORED.
 // ChannelFrozen itself still counts (see DeliverRequest), but only when it is
 // newer (by occurred_at_ms) than the channel's last state change, and an
 // unfreeze never reopens a deleted channel.
@@ -178,8 +183,8 @@ message ChannelFrozen {
   bool frozen = 1;
 }
 
-// ChannelDeleted reports that the channel was deleted. Later events for it are
-// IGNORED, a later unfreeze included.
+// ChannelDeleted reports that the channel was deleted. Events Chat wrote after
+// the delete are IGNORED, a later unfreeze included.
 message ChannelDeleted {
 }
 
@@ -214,8 +219,8 @@ message DeliverResponse {
     STATUS_ACCEPTED = 1;
     // This idempotency_key was already seen in the last 3 days.
     STATUS_DUPLICATE = 2;
-    // Dropped on purpose: for example the channel is not bridged, is frozen or
-    // deleted, or the message was already deleted.
+    // Dropped on purpose: for example the channel is not bridged, was frozen or
+    // deleted before Chat wrote the event, or the message was already deleted.
     STATUS_IGNORED = 3;
   }
 
