@@ -120,9 +120,9 @@ type DeliverRequest struct {
 	// answered ACCEPTED and changes nothing.
 	// An event for an unbridged channel, or one other than ChannelFrozen and
 	// ChannelDeleted that Chat wrote while the channel was frozen, or at or after
-	// its delete, is IGNORED before its key is read. Chat gives retries of one event
-	// the same key and separate events different keys (a MessageUpdated key
-	// includes the edit time, so each edit is its own event).
+	// its delete, is IGNORED before its key is read. Chat gives retries of one
+	// event the same key and separate events different keys (a MessageUpdated
+	// key includes the edit time, so each edit is its own event).
 	IdempotencyKey string `protobuf:"bytes,1,opt,name=idempotency_key,json=idempotencyKey,proto3" json:"idempotency_key,omitempty"`
 	// Chat application id that owns the channel.
 	AppId string `protobuf:"bytes,2,opt,name=app_id,json=appId,proto3" json:"app_id,omitempty"`
@@ -689,9 +689,10 @@ func (x *MessageRead) GetLastReadMessageId() string {
 // ChannelFrozen reports a change of the channel's frozen flag. Frozen means the
 // conversation is closed, so other events Chat wrote while the channel was
 // frozen are IGNORED.
-// ChannelFrozen itself is never IGNORED (see DeliverRequest). It counts only
-// when it is newer (by occurred_at_ms) than the channel's last state change,
-// and on a deleted channel it changes nothing, so an unfreeze never reopens it.
+// ChannelFrozen itself is never IGNORED by the freeze or delete rule (see
+// DeliverRequest). It counts only when it is newer (by occurred_at_ms) than
+// the channel's last state change, and on a deleted channel it changes
+// nothing, so an unfreeze never reopens it.
 type ChannelFrozen struct {
 	state         protoimpl.MessageState
 	sizeCache     protoimpl.SizeCache
