@@ -110,8 +110,9 @@ type DeliverRequest struct {
 	// and answers a repeated event with STATUS_DUPLICATE, so retries never send
 	// twice. ChannelFrozen and ChannelDeleted are not deduplicated: a repeat is
 	// answered ACCEPTED and changes nothing.
-	// An event for an unbridged channel, or one Chat wrote after the channel was
-	// frozen or deleted, is IGNORED before its key is read. Chat gives retries of one event the same key and separate events
+	// An event for an unbridged channel, or one other than ChannelFrozen and
+	// ChannelDeleted that Chat wrote after the channel was frozen or deleted, is
+	// IGNORED before its key is read. Chat gives retries of one event the same key and separate events
 	// different keys (a MessageUpdated key includes the edit time, so each edit
 	// is its own event).
 	IdempotencyKey string `protobuf:"bytes,1,opt,name=idempotency_key,json=idempotencyKey,proto3" json:"idempotency_key,omitempty"`
