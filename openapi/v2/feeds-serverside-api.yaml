@@ -81,6 +81,9 @@ components:
         enabled:
           type: boolean
           x-stream-index: "002"
+        llm_config:
+          $ref: '#/components/schemas/LLMConfig'
+          x-stream-index: "007"
         ocr_rules:
           items:
             $ref: '#/components/schemas/OCRRule'
@@ -9476,6 +9479,18 @@ components:
         duration:
           type: string
           x-stream-index: "009.001"
+        image_checks:
+          description: 'Whether each image in the payload was actually moderated,
+            in request order. An image that could not be fetched or decoded does not
+            change recommended_action, so check this list before treating keep as
+            safe. Omitted when no image moderation applies: the policy does not moderate
+            images, it only has text (OCR) rules and the app has no engine to run
+            them, or the user has bypass_moderation'
+          items:
+            $ref: '#/components/schemas/ImageCheckResponse'
+          title: Image Checks
+          type: array
+          x-stream-index: "012"
         intent_scores:
           description: Score (0-100) of each policy intent topic against this request's
             text, in policy order (test mode only; omitted when the policy has no
@@ -17048,9 +17063,10 @@ components:
         ai_image_ocr_labels:
           description: Labels the image OCR pipeline can flag, available as filter
             values on the `label` field under the ai_image category. The app's LLM
-            labels when LLM configurability is enabled, otherwise the AI text labels.
-            OCR and image-classification labels share the `label` field, so a name
-            present in both matches either.
+            labels plus the labels of the policies' ai_image_config.llm_config when
+            LLM configurability is enabled, otherwise the AI text labels. OCR and
+            image-classification labels share the `label` field, so a name present
+            in both matches either.
           items:
             type: string
           title: AI Image OCR Labels
@@ -19889,6 +19905,48 @@ components:
           type: string
           x-stream-index: "002"
       type: object
+    ImageCheckResponse:
+      description: Whether one image of a moderation check was actually moderated
+      properties:
+        reason:
+          description: 'Why the image was not checked: invalid_url, fetch_failed (network
+            error or a status other than 200), unsupported_format (not a JPEG, PNG,
+            GIF, WebP or SVG), decode_failed (corrupt image), image_too_large, moderation_failed
+            (the moderation engine failed) or skipped (the rest of the content was
+            bounced first). More values may be added'
+          enum:
+          - invalid_url
+          - fetch_failed
+          - unsupported_format
+          - decode_failed
+          - image_too_large
+          - moderation_failed
+          - skipped
+          title: Reason
+          type: string
+          x-stream-index: "003"
+        status:
+          description: 'checked: the image was moderated. not_checked: it could not
+            be moderated, or nothing flagged it and the policy''s text or QR code
+            rules could not run on it, see reason. pending: it is moderated asynchronously;
+            the result is in the moderation_check.completed event, which is not sent
+            if the background check is dropped. More values may be added'
+          enum:
+          - checked
+          - not_checked
+          - pending
+          title: Status
+          type: string
+          x-stream-index: "002"
+        url:
+          description: Image URL as sent in moderation_payload.images
+          title: URL
+          type: string
+          x-stream-index: "001"
+      required:
+      - url
+      - status
+      type: object
     ImageContentParameters:
       properties:
         harm_labels:
@@ -22592,6 +22650,16 @@ components:
           title: EntityType
           type: string
           x-stream-index: "003"
+        image_checks:
+          description: 'Whether each image was actually moderated. Omitted when the
+            policy does not moderate images, and when the images are still being moderated
+            in the background: text and images, video and audio each send their own
+            event, and the event for the images has this list'
+          items:
+            $ref: '#/components/schemas/ImageCheckResponse'
+          title: ImageChecks
+          type: array
+          x-stream-index: "007"
         moderation_payload:
           $ref: '#/components/schemas/ModerationPayloadResponse'
           description: 'Set only for audio moderation. Contains only audios and custom.transcripts:
@@ -32725,7 +32793,9 @@ components:
           x-stream-index: "001.013"
         ai_image_config:
           $ref: '#/components/schemas/AIImageConfig'
-          description: Configuration for AI image analysis
+          description: Configuration for AI image analysis. Its llm_config, when set,
+            replaces the top-level llm_config for text read from images; omit llm_config
+            to keep the stored one, send null to clear it
           title: AI Image Config
           x-stream-index: "001.011"
         ai_text_config:
@@ -37725,7 +37795,9 @@ components:
           x-stream-index: "013"
         ai_image_config:
           $ref: '#/components/schemas/AIImageConfig'
-          description: Configuration for AI image analysis
+          description: Configuration for AI image analysis. Its llm_config, when set,
+            replaces the top-level llm_config for text read from images; omit llm_config
+            to keep the stored one, send null to clear it
           title: AI Image Config
           x-stream-index: "011"
         ai_text_config:
@@ -39752,7 +39824,7 @@ components:
       type: apiKey
 info:
   title: Stream API
-  version: v242.8.4
+  version: v242.9.0
   x-stream-breaking-change-lines:
     AI-1473 (2026-10-20):
       go:
