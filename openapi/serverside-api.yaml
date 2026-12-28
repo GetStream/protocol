@@ -81,6 +81,9 @@ components:
         enabled:
           type: boolean
           x-stream-index: "002"
+        llm_config:
+          $ref: '#/components/schemas/LLMConfig'
+          x-stream-index: "007"
         ocr_rules:
           items:
             $ref: '#/components/schemas/OCRRule'
@@ -10419,6 +10422,9 @@ components:
         broadcasting:
           $ref: '#/components/schemas/BroadcastSettingsRequest'
           x-stream-index: "012"
+        delivery:
+          $ref: '#/components/schemas/DeliverySettingsRequest'
+          x-stream-index: "020"
         encryption:
           $ref: '#/components/schemas/EncryptionSettingsRequest'
           x-stream-index: "017"
@@ -10479,6 +10485,9 @@ components:
         broadcasting:
           $ref: '#/components/schemas/BroadcastSettingsResponse'
           x-stream-index: "003"
+        delivery:
+          $ref: '#/components/schemas/DeliverySettingsResponse'
+          x-stream-index: "021"
         encryption:
           $ref: '#/components/schemas/EncryptionSettingsResponse'
           x-stream-index: "017"
@@ -16131,6 +16140,18 @@ components:
         duration:
           type: string
           x-stream-index: "009.001"
+        image_checks:
+          description: 'Whether each image in the payload was actually moderated,
+            in request order. An image that could not be fetched or decoded does not
+            change recommended_action, so check this list before treating keep as
+            safe. Omitted when no image moderation applies: the policy does not moderate
+            images, it only has text (OCR) rules and the app has no engine to run
+            them, or the user has bypass_moderation'
+          items:
+            $ref: '#/components/schemas/ImageCheckResponse'
+          title: Image Checks
+          type: array
+          x-stream-index: "012"
         intent_scores:
           description: Score (0-100) of each policy intent topic against this request's
             text, in policy order (test mode only; omitted when the policy has no
@@ -22311,6 +22332,28 @@ components:
       required:
       - enabled
       type: object
+    DeliverySettingsRequest:
+      description: Controls how viewers receive a livestream
+      properties:
+        webrtc_viewers:
+          $ref: '#/components/schemas/WebRTCViewersSettingsRequest'
+          description: 'Range of WebRTC viewers to keep before new viewers get HLS.
+            Replaced as a whole on every update: send the full range each time'
+          title: WebRTC viewers
+          x-stream-index: "004"
+      title: DeliverySettingsRequest
+      type: object
+    DeliverySettingsResponse:
+      description: DeliverySettings is the payload for how viewers receive a livestream
+      properties:
+        webrtc_viewers:
+          $ref: '#/components/schemas/WebRTCViewersSettingsResponse'
+          description: Range of WebRTC viewers to keep before new viewers get HLS.
+            The range is off when absent
+          title: WebRTC viewers
+          x-stream-index: "004"
+      title: DeliverySettingsResponse
+      type: object
     DeliveryZoneSegment:
       properties:
         avg_quality_score:
@@ -23190,26 +23233,36 @@ components:
             set to false to exclude.
           title: Include Flat Activities
           type: boolean
-          x-stream-index: "023"
+          x-stream-index: "024"
         include_ranking_config:
           description: 'Default: false. Server-side only. When true, the response
             includes ranking_config: the ranking configuration (from the feed view,
             or the feed group as fallback) used to rank this read.'
           title: Include Ranking Config
           type: boolean
-          x-stream-index: "021"
+          x-stream-index: "022"
         include_reasons:
           description: 'Default: false. When true, For You activities include reasons:
             codes for why each was shown. Ignored with skip_all.'
           title: Include Reasons
           type: boolean
-          x-stream-index: "020"
+          x-stream-index: "021"
         include_score_vars:
           description: 'Default: false. When true, includes score_vars in activity
             responses containing variable values used at ranking time.'
           title: Include Score Variables
           type: boolean
-          x-stream-index: "019"
+          x-stream-index: "020"
+        include_visible_activity_count:
+          description: 'Default: false. When true, the response includes visible_activity_count:
+            the activities the user can see, which excludes other users'' shadowed
+            activities (client-side, the session user''s own are kept; server-side,
+            those of user_id; without a user, every shadowed activity is excluded).
+            Costs one extra query when the feed has shadowed activities. First page
+            only. Ignored with skip_all.'
+          title: Include Visible Activity Count
+          type: boolean
+          x-stream-index: "017"
         skip_activity:
           description: 'Default: false. When true, skips all activity enrichments.'
           title: Skip Activity
@@ -23272,7 +23325,7 @@ components:
           description: 'Default: false. When true, skips all enrichments.'
           title: Skip All
           type: boolean
-          x-stream-index: "018"
+          x-stream-index: "019"
         skip_feed_member_user:
           description: 'Default: false. When true, skips enriching user data on feed
             members.'
@@ -23298,7 +23351,7 @@ components:
             for feeds.'
           title: Skip Own Capabilities
           type: boolean
-          x-stream-index: "017"
+          x-stream-index: "018"
         skip_own_follows:
           description: 'Default: false. When true, skips fetching and enriching own_follows
             (follows where user''s feeds follow target feeds).'
@@ -23518,6 +23571,11 @@ components:
         failover_config:
           $ref: '#/components/schemas/WebhookFailoverConfig'
           x-stream-index: "023.005"
+        feed_groups:
+          items:
+            type: string
+          type: array
+          x-stream-index: "023.007"
         gcp_pubsub_auth_type:
           type: string
           x-stream-index: "019"
@@ -25070,7 +25128,7 @@ components:
           format: date-time
           title: Created At
           type: number
-          x-stream-index: "020"
+          x-stream-index: "021"
         created_by:
           $ref: '#/components/schemas/UserResponse'
           description: User who created the feed
@@ -25087,7 +25145,7 @@ components:
           format: date-time
           title: Deleted At
           type: number
-          x-stream-index: "022"
+          x-stream-index: "023"
         description:
           description: Description of the feed
           title: Description
@@ -25149,7 +25207,7 @@ components:
             $ref: '#/components/schemas/FeedOwnCapability'
           title: Own Capabilities
           type: array
-          x-stream-index: "018"
+          x-stream-index: "019"
         own_followings:
           description: Follow relationships where the feed owner’s feeds are following
             the current user's feeds
@@ -25157,7 +25215,7 @@ components:
             $ref: '#/components/schemas/FollowResponse'
           title: Own Followings
           type: array
-          x-stream-index: "017"
+          x-stream-index: "018"
         own_follows:
           description: Follow relationships where the current user's feeds are following
             this feed
@@ -25165,30 +25223,38 @@ components:
             $ref: '#/components/schemas/FollowResponse'
           title: Own Follows
           type: array
-          x-stream-index: "016"
+          x-stream-index: "017"
         own_membership:
           $ref: '#/components/schemas/FeedMemberResponse'
           description: Membership information for the current user in this feed
           title: Own Membership
-          x-stream-index: "019"
+          x-stream-index: "020"
         pin_count:
           description: Number of pinned activities in this feed
           format: int32
           title: Pin Count
           type: integer
-          x-stream-index: "015"
+          x-stream-index: "016"
         updated_at:
           description: When the feed was last updated
           format: date-time
           title: Updated At
           type: number
-          x-stream-index: "021"
+          x-stream-index: "022"
         visibility:
           $ref: '#/components/schemas/FeedVisibility'
           description: Visibility setting for the feed
           title: Visibility
           x-stream-description: Visibility setting for the feed
           x-stream-index: "009"
+        visible_activity_count:
+          description: 'Number of activities in the feed the user can see: shadowed
+            activities are excluded, except the user''s own (activity_count includes
+            them all). Only returned when the request sets include_visible_activity_count.'
+          format: int32
+          title: Visible Activity Count
+          type: integer
+          x-stream-index: "015"
       required:
       - group_id
       - id
@@ -25222,7 +25288,7 @@ components:
           format: date-time
           title: Created At
           type: number
-          x-stream-index: "001.020"
+          x-stream-index: "001.021"
         created_by:
           $ref: '#/components/schemas/UserResponse'
           description: User who created the feed
@@ -25239,7 +25305,7 @@ components:
           format: date-time
           title: Deleted At
           type: number
-          x-stream-index: "001.022"
+          x-stream-index: "001.023"
         description:
           description: Description of the feed
           title: Description
@@ -25301,7 +25367,7 @@ components:
             $ref: '#/components/schemas/FeedOwnCapability'
           title: Own Capabilities
           type: array
-          x-stream-index: "001.018"
+          x-stream-index: "001.019"
         own_followings:
           description: Follow relationships where the feed owner’s feeds are following
             the current user's feeds
@@ -25309,7 +25375,7 @@ components:
             $ref: '#/components/schemas/FollowResponse'
           title: Own Followings
           type: array
-          x-stream-index: "001.017"
+          x-stream-index: "001.018"
         own_follows:
           description: Follow relationships where the current user's feeds are following
             this feed
@@ -25317,18 +25383,18 @@ components:
             $ref: '#/components/schemas/FollowResponse'
           title: Own Follows
           type: array
-          x-stream-index: "001.016"
+          x-stream-index: "001.017"
         own_membership:
           $ref: '#/components/schemas/FeedMemberResponse'
           description: Membership information for the current user in this feed
           title: Own Membership
-          x-stream-index: "001.019"
+          x-stream-index: "001.020"
         pin_count:
           description: Number of pinned activities in this feed
           format: int32
           title: Pin Count
           type: integer
-          x-stream-index: "001.015"
+          x-stream-index: "001.016"
         reason:
           type: string
           x-stream-index: "003"
@@ -25341,13 +25407,21 @@ components:
           format: date-time
           title: Updated At
           type: number
-          x-stream-index: "001.021"
+          x-stream-index: "001.022"
         visibility:
           $ref: '#/components/schemas/FeedVisibility'
           description: Visibility setting for the feed
           title: Visibility
           x-stream-description: Visibility setting for the feed
           x-stream-index: "001.009"
+        visible_activity_count:
+          description: 'Number of activities in the feed the user can see: shadowed
+            activities are excluded, except the user''s own (activity_count includes
+            them all). Only returned when the request sets include_visible_activity_count.'
+          format: int32
+          title: Visible Activity Count
+          type: integer
+          x-stream-index: "001.015"
       required:
       - group_id
       - id
@@ -26485,9 +26559,10 @@ components:
         ai_image_ocr_labels:
           description: Labels the image OCR pipeline can flag, available as filter
             values on the `label` field under the ai_image category. The app's LLM
-            labels when LLM configurability is enabled, otherwise the AI text labels.
-            OCR and image-classification labels share the `label` field, so a name
-            present in both matches either.
+            labels plus the labels of the policies' ai_image_config.llm_config when
+            LLM configurability is enabled, otherwise the AI text labels. OCR and
+            image-classification labels share the `label` field, so a name present
+            in both matches either.
           items:
             type: string
           title: AI Image OCR Labels
@@ -29038,16 +29113,24 @@ components:
           format: int64
           title: Comment Count
           type: integer
-          x-stream-index: "002"
+          x-stream-index: "003"
         duration:
           type: string
-          x-stream-index: "004.001"
+          x-stream-index: "005.001"
         total_count:
           description: Sum of activity_count and comment_count
           format: int64
           title: Total Count
           type: integer
-          x-stream-index: "003"
+          x-stream-index: "004"
+        visible_activity_count:
+          description: 'Number of activities in the feed the user can see: shadowed
+            activities are excluded, except the user''s own (activity_count includes
+            them all). Only returned when the request sets include_visible_activity_count.'
+          format: int64
+          title: Visible Activity Count
+          type: integer
+          x-stream-index: "002"
       required:
       - activity_count
       - comment_count
@@ -31201,6 +31284,48 @@ components:
         time_window:
           type: string
           x-stream-index: "002"
+      type: object
+    ImageCheckResponse:
+      description: Whether one image of a moderation check was actually moderated
+      properties:
+        reason:
+          description: 'Why the image was not checked: invalid_url, fetch_failed (network
+            error or a status other than 200), unsupported_format (not a JPEG, PNG,
+            GIF, WebP or SVG), decode_failed (corrupt image), image_too_large, moderation_failed
+            (the moderation engine failed) or skipped (the rest of the content was
+            bounced first). More values may be added'
+          enum:
+          - invalid_url
+          - fetch_failed
+          - unsupported_format
+          - decode_failed
+          - image_too_large
+          - moderation_failed
+          - skipped
+          title: Reason
+          type: string
+          x-stream-index: "003"
+        status:
+          description: 'checked: the image was moderated. not_checked: it could not
+            be moderated, or nothing flagged it and the policy''s text or QR code
+            rules could not run on it, see reason. pending: it is moderated asynchronously;
+            the result is in the moderation_check.completed event, which is not sent
+            if the background check is dropped. More values may be added'
+          enum:
+          - checked
+          - not_checked
+          - pending
+          title: Status
+          type: string
+          x-stream-index: "002"
+        url:
+          description: Image URL as sent in moderation_payload.images
+          title: URL
+          type: string
+          x-stream-index: "001"
+      required:
+      - url
+      - status
       type: object
     ImageContentParameters:
       properties:
@@ -37429,6 +37554,16 @@ components:
           title: EntityType
           type: string
           x-stream-index: "003"
+        image_checks:
+          description: 'Whether each image was actually moderated. Omitted when the
+            policy does not moderate images, and when the images are still being moderated
+            in the background: text and images, video and audio each send their own
+            event, and the event for the images has this list'
+          items:
+            $ref: '#/components/schemas/ImageCheckResponse'
+          title: ImageChecks
+          type: array
+          x-stream-index: "007"
         moderation_payload:
           $ref: '#/components/schemas/ModerationPayloadResponse'
           description: 'Set only for audio moderation. Contains only audios and custom.transcripts:
@@ -50142,7 +50277,10 @@ components:
           type: integer
           x-stream-index: "005"
         lock_duration:
-          description: Duration for which items should be locked
+          description: How long the items stay locked, in seconds. Defaults to 300
+            (5 minutes). Locks last at most 24 hours (86400), and longer durations
+            are reduced to that. Numbers of 1,000,000 and above are read as nanoseconds
+            (legacy).
           title: Lock Duration
           type: integer
           x-stream-index: "004"
@@ -55096,7 +55234,9 @@ components:
           x-stream-index: "001.013"
         ai_image_config:
           $ref: '#/components/schemas/AIImageConfig'
-          description: Configuration for AI image analysis
+          description: Configuration for AI image analysis. Its llm_config, when set,
+            replaces the top-level llm_config for text read from images; omit llm_config
+            to keep the stored one, send null to clear it
           title: AI Image Config
           x-stream-index: "001.011"
         ai_text_config:
@@ -65594,7 +65734,9 @@ components:
           x-stream-index: "013"
         ai_image_config:
           $ref: '#/components/schemas/AIImageConfig'
-          description: Configuration for AI image analysis
+          description: Configuration for AI image analysis. Its llm_config, when set,
+            replaces the top-level llm_config for text read from images; omit llm_config
+            to keep the stored one, send null to clear it
           title: AI Image Config
           x-stream-index: "011"
         ai_text_config:
@@ -68720,6 +68862,67 @@ components:
       title: Event
       type: object
       x-stream-docs-page-id: event_object
+    WebRTCViewersSettingsRequest:
+      description: Range of WebRTC viewers to keep before new viewers get HLS. Applies
+        while the call broadcasts HLS, to viewers whose SDK joins with HLS playback
+        enabled. Viewers already on WebRTC are never moved
+      properties:
+        enabled:
+          description: Whether the range is on. Defaults to true when webrtc_viewers
+            is sent
+          title: Enabled
+          type: boolean
+          x-stream-index: "001"
+        max:
+          description: 'New viewers get HLS once the call has this many WebRTC participants.
+            Must be greater than or equal to min. Approximate when many viewers join
+            at once. When omitted, Stream decides for each new viewer above min. Stream
+            has its own limit above min, so a high max does not keep more viewers
+            on WebRTC: raise min for that'
+          format: int32
+          minimum: 0
+          title: Max
+          type: integer
+          x-stream-index: "003"
+        min:
+          description: New viewers join over WebRTC while the call has fewer WebRTC
+            participants than this, except a viewer whose SDK asks for HLS after a
+            failed WebRTC join. Defaults to 500
+          format: int32
+          minimum: 0
+          title: Min
+          type: integer
+          x-stream-index: "002"
+      title: WebRTCViewersSettingsRequest
+      type: object
+    WebRTCViewersSettingsResponse:
+      description: 'Range of WebRTC viewers kept before new viewers get HLS, as stored:
+        a field that was not set is absent'
+      properties:
+        enabled:
+          description: Whether the range is on. True when absent
+          title: Enabled
+          type: boolean
+          x-stream-index: "001"
+        max:
+          description: 'New viewers get HLS once the call has this many WebRTC participants.
+            When absent, Stream decides for each new viewer above min. Stream has
+            its own limit above min, so a high max does not keep more viewers on WebRTC:
+            raise min for that'
+          format: int32
+          title: Max
+          type: integer
+          x-stream-index: "003"
+        min:
+          description: New viewers join over WebRTC while the call has fewer WebRTC
+            participants than this, except a viewer whose SDK asks for HLS after a
+            failed WebRTC join. 500 when absent
+          format: int32
+          title: Min
+          type: integer
+          x-stream-index: "002"
+      title: WebRTCViewersSettingsResponse
+      type: object
     WebhookFailoverConfig:
       properties:
         gcs_bucket:
@@ -68879,7 +69082,7 @@ components:
       type: apiKey
 info:
   title: Stream API
-  version: v242.7.2
+  version: v242.9.3
   x-stream-breaking-change-lines:
     AI-1473 (2026-10-20):
       go:
@@ -79427,7 +79630,7 @@ paths:
   /api/v2/feeds/feed_groups/{feed_group_id}/feeds/{feed_id}/counts:
     get:
       description: |
-        Returns the number of activities in a feed, the total number of comments on those activities (including nested replies), and the sum of both. The comment total is cached for a few seconds on large feeds.
+        Returns the number of activities in a feed, the total number of comments on those activities (including nested replies), and the sum of both. With include_visible_activity_count it also returns visible_activity_count. The comment total is cached for a few seconds on large feeds.
       operationId: GetFeedCounts
       parameters:
       - in: path
@@ -79446,6 +79649,27 @@ paths:
           type: string
           writeOnly: true
           x-stream-index: "002"
+      - in: query
+        name: include_visible_activity_count
+        schema:
+          description: 'Default: false. When true, the response includes visible_activity_count:
+            the activities the user can see, which excludes other users'' shadowed
+            activities (client-side, the session user''s own are kept; server-side,
+            those of user_id; without a user, every shadowed activity is excluded).
+            Costs one extra query when the feed has shadowed activities.'
+          title: Include Visible Activity Count
+          type: boolean
+          writeOnly: true
+          x-stream-index: "003"
+      - in: query
+        name: user_id
+        schema:
+          description: Server-side only. The user whose visible_activity_count is
+            returned.
+          title: User ID
+          type: string
+          writeOnly: true
+          x-stream-index: "004.001"
       responses:
         "200":
           content:
