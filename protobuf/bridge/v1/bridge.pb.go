@@ -101,7 +101,10 @@ func (DeliverResponse_Status) EnumDescriptor() ([]byte, []int) {
 //   - A ChannelFrozen counts only when its occurred_at_ms is newer than the
 //     channel's last state change, so a late one never undoes a newer one. It
 //     never reopens a deleted channel.
-//   - A repeated ChannelDeleted changes nothing.
+//   - A repeated ChannelDeleted changes nothing. A ChannelFrozen that arrives
+//     after the ChannelDeleted is left out even when Chat wrote it before the
+//     delete, so an event written between that freeze and the delete is still
+//     accepted.
 //   - Like any other event, ChannelFrozen and ChannelDeleted are IGNORED for a
 //     channel that is not bridged.
 //
