@@ -907,7 +907,9 @@ func (x *MessageReaction) GetRemoved() bool {
 }
 
 // DeliverResponse reports how the Router handled the event. Chat treats every
-// status as success; DUPLICATE and IGNORED only feed metrics.
+// status as success. DUPLICATE only feeds metrics; on IGNORED to a MessageNew,
+// Chat also marks the message not delivered (bridge_delivery, reason
+// "ignored").
 type DeliverResponse struct {
 	state         protoimpl.MessageState
 	sizeCache     protoimpl.SizeCache

@@ -25,9 +25,12 @@ option java_outer_classname = "BridgeV1";
 //
 // Business refusals (opted out, messaging window closed, number not owned) are
 // not gRPC errors. The Router accepts the event and counts the refused send.
-// When a staff message is refused or fails, the Router sets the custom field
-// bridge_delivery on it ({"status": "not_delivered", "reason": ...}), and it
-// posts a Chat system message when the conversation state changes. Chat sends
+// When a staff message is refused or fails, or is dropped because the channel
+// froze while it waited to be sent (reason "channel_closed"), the Router sets
+// the custom field bridge_delivery on it ({"status": "not_delivered",
+// "reason": ...}), and it posts a Chat system message when the conversation
+// state changes. When the Router answers IGNORED to a MessageNew, Chat sets
+// the same field itself, with reason "ignored". Chat sends
 // MessageUpdated only when a message's text changed, so this field write does
 // not come back as one.
 // gRPC errors mean the event was not handled.
@@ -226,7 +229,9 @@ message MessageReaction {
 }
 
 // DeliverResponse reports how the Router handled the event. Chat treats every
-// status as success; DUPLICATE and IGNORED only feed metrics.
+// status as success. DUPLICATE only feeds metrics; on IGNORED to a MessageNew,
+// Chat also marks the message not delivered (bridge_delivery, reason
+// "ignored").
 message DeliverResponse {
   // Status is the outcome of Deliver.
   enum Status {
