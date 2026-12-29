@@ -349,6 +349,7 @@ type MessageNew struct {
 	// caller sets it yet, and the Router passes it through as it is.
 	CallbackData string `protobuf:"bytes,6,opt,name=callback_data,json=callbackData,proto3" json:"callback_data,omitempty"`
 	// Silent message: do not notify the recipient where the network allows it.
+	// The Router does not read it.
 	Silent bool `protobuf:"varint,7,opt,name=silent,proto3" json:"silent,omitempty"`
 }
 
