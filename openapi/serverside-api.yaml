@@ -3455,6 +3455,72 @@ components:
       - disagreed
       - reversed
       type: object
+    AgentReviewDayResponse:
+      properties:
+        applied:
+          description: Actions Nora applied
+          format: int32
+          title: Applied
+          type: integer
+          x-stream-index: "007"
+        date:
+          description: UTC review date in YYYY-MM-DD format
+          title: Date
+          type: string
+          x-stream-index: "001"
+        escalated:
+          description: Items Nora escalated
+          format: int32
+          title: Escalated
+          type: integer
+          x-stream-index: "008"
+        failed:
+          description: Reviews that failed permanently
+          format: int32
+          title: Failed
+          type: integer
+          x-stream-index: "006"
+        possible_false_negatives:
+          description: Queue items found by sampling
+          format: int32
+          title: Possible false negatives
+          type: integer
+          x-stream-index: "004"
+        review_agreement:
+          $ref: '#/components/schemas/AgentReviewAgreementResponse'
+          description: Moderator outcomes attributed to the UTC review date
+          title: Review agreement
+          x-stream-index: "009"
+        skipped:
+          description: Reviews skipped
+          format: int32
+          title: Skipped
+          type: integer
+          x-stream-index: "005"
+        tasks:
+          description: Completed reviews by task on this date
+          items:
+            $ref: '#/components/schemas/AgentReviewTaskStatusResponse'
+          title: Tasks
+          type: array
+          x-stream-index: "003"
+        updated_at:
+          description: Last successful daily refresh
+          format: date-time
+          title: Updated at
+          type: number
+          x-stream-index: "002"
+      required:
+      - date
+      - updated_at
+      - tasks
+      - possible_false_negatives
+      - skipped
+      - failed
+      - applied
+      - escalated
+      - review_agreement
+      type: object
     AgentReviewJudgmentResponse:
       properties:
         evidence:
@@ -3985,7 +4051,7 @@ components:
           type: integer
           x-stream-index: "006"
         reviewed:
-          description: Reviews of this task that finished in the last 7 days
+          description: Reviews of this task that finished in the reporting period
           format: int32
           title: Reviewed
           type: integer
@@ -28154,6 +28220,13 @@ components:
           title: Let through
           type: integer
           x-stream-index: "011"
+        daily:
+          description: Up to 90 UTC days of published task and agreement counts
+          items:
+            $ref: '#/components/schemas/AgentReviewDayResponse'
+          title: Daily
+          type: array
+          x-stream-index: "016"
         duration:
           type: string
           x-stream-index: "005.001"
@@ -28212,6 +28285,11 @@ components:
           title: Skipped
           type: integer
           x-stream-index: "014"
+        stats_pending:
+          description: The current seven-day window is still being populated
+          title: Stats pending
+          type: boolean
+          x-stream-index: "017"
         tasks:
           description: Reviewed per agent_review task, one entry per task type. Absent
             while the agent reviewer is off
@@ -52196,56 +52274,56 @@ components:
           $ref: '#/components/schemas/ChannelResponse'
           description: The channel object containing the message
           title: Channel
-          x-stream-index: 004.002.001
+          x-stream-index: 005.002.001
         channel_custom:
           additionalProperties: {}
           type: object
-          x-stream-index: 004.001.001.006
+          x-stream-index: 005.001.001.006
         channel_id:
           description: The ID of the channel containing the message
           title: Channel ID
           type: string
-          x-stream-index: 004.001.002.002
+          x-stream-index: 005.001.002.002
         channel_member_count:
           description: The number of members in the channel
           format: int32
           title: Channel member count
           type: integer
-          x-stream-index: 004.001.001.004
+          x-stream-index: 005.001.001.004
         channel_message_count:
           description: The number of messages in the channel
           format: int64
           title: Channel message count
           type: integer
-          x-stream-index: 004.001.001.005
+          x-stream-index: 005.001.001.005
         channel_type:
           description: The type of the channel containing the message
           title: Channel Type
           type: string
-          x-stream-index: 004.001.002.001
+          x-stream-index: 005.001.002.001
         cid:
           description: The CID of the channel containing the message
           title: Channel CID
           type: string
-          x-stream-index: 004.001.001.001.002
+          x-stream-index: 005.001.001.001.002
         created_at:
           description: Date/time of creation
           format: date-time
           title: Created at
           type: number
-          x-stream-index: 004.001.001.001.001.003
+          x-stream-index: 005.001.001.001.001.003
         custom:
           additionalProperties: {}
           type: object
-          x-stream-index: 004.001.001.001.001.007
+          x-stream-index: 005.001.001.001.001.007
         message:
           $ref: '#/components/schemas/MessageResponse'
           description: The message on which the reaction was updated
           title: Message
-          x-stream-index: "002.002"
+          x-stream-index: "003.002"
         message_id:
           type: string
-          x-stream-index: "002.001"
+          x-stream-index: "003.001"
         reaction:
           $ref: '#/components/schemas/ReactionResponse'
           description: The reaction that was updated
@@ -52254,23 +52332,23 @@ components:
         received_at:
           format: date-time
           type: number
-          x-stream-index: 004.001.001.001.001.004
+          x-stream-index: 005.001.001.001.001.004
         team:
           description: The team ID
           title: Team
           type: string
-          x-stream-index: 004.001.001.003
+          x-stream-index: 005.001.001.003
         type:
           default: reaction.updated
           description: 'The type of event: "reaction.updated" in this case'
           title: Event Type
           type: string
-          x-stream-index: 004.001.001.001.001.002
+          x-stream-index: 005.001.001.001.001.002
         user:
           $ref: '#/components/schemas/UserResponseCommonFields'
           description: The user who updated the reaction
           title: User
-          x-stream-index: "003.001"
+          x-stream-index: "004.001"
       required:
       - message_id
       - message
@@ -54507,6 +54585,9 @@ components:
         ocr_content_params:
           $ref: '#/components/schemas/OCRContentParameters'
           x-stream-index: "022"
+        split_message_params:
+          $ref: '#/components/schemas/SplitMessageParameters'
+          x-stream-index: "039"
         text_content_params:
           $ref: '#/components/schemas/TextContentParameters'
           x-stream-index: "019"
@@ -58588,6 +58669,36 @@ components:
           format: int32
           type: integer
           x-stream-index: "002"
+      type: object
+    SplitMessageParameters:
+      description: 'split_message params: how a user''s recent short messages in a
+        channel are joined, and the blocklists and LLM labels the joined text is matched
+        against'
+      properties:
+        action_all_messages:
+          type: boolean
+          x-stream-index: "006"
+        blocklist_match:
+          items:
+            type: string
+          type: array
+          x-stream-index: "001"
+        llm_harm_labels:
+          additionalProperties:
+            type: string
+          type: object
+          x-stream-index: "002"
+        max_fragment_length:
+          format: int32
+          type: integer
+          x-stream-index: "003"
+        min_messages:
+          format: int32
+          type: integer
+          x-stream-index: "004"
+        time_window:
+          type: string
+          x-stream-index: "005"
       type: object
     StartCampaignRequest:
       nullable: true
@@ -69135,7 +69246,7 @@ components:
       type: apiKey
 info:
   title: Stream API
-  version: v242.18.0
+  version: v242.19.0
   x-stream-breaking-change-lines:
     AI-1473 (2026-10-20):
       go:
