@@ -10,6 +10,7 @@
 export PROTOC_VERSION=21.5
 export PROTO_TWIRP_VERSION=v8.1.2
 export PROTO_GO_VERSION=v1.28.1
+export PROTO_GO_GRPC_VERSION=v1.3.0
 export PROTO_VTPROTO_VERSION=v0.3.0
 export PROTO_LINT_VERSION=v0.39.0
 # Must match the SwiftProtobuf runtime version that the consuming Swift SDKs

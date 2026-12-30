@@ -42,6 +42,7 @@ EOF
     )
 
 PROTOC_ARGS=""
+BRIDGE_PROTOC_ARGS=""
 case $GEN_PROFILE in
   go)
     protoc=$(cat << EOF
@@ -50,6 +51,16 @@ case $GEN_PROFILE in
       --go_out=paths=source_relative:$GEN_OUTPUT
       --go-vtproto_out=paths=source_relative,features=marshal+unmarshal+size:$GEN_OUTPUT
       --twirp_out=paths=source_relative:$GEN_OUTPUT
+EOF
+    )
+
+    # bridge/ is served over gRPC only: no twirp, plus protoc-gen-go-grpc.
+    protoc_bridge=$(cat << EOF
+    protoc
+      -I=$PB
+      --go_out=paths=source_relative:$GEN_OUTPUT
+      --go-vtproto_out=paths=source_relative,features=marshal+unmarshal+size:$GEN_OUTPUT
+      --go-grpc_out=paths=source_relative:$GEN_OUTPUT
 EOF
     )
 
@@ -64,6 +75,7 @@ EOF
       FILES=$(find $DIR -maxdepth 1 -name '*.proto' | sort)
       for FILE in $FILES; do
         PROTOC_ARGS="$PROTOC_ARGS --twirp_opt=M${FILE}=${GEN_GO_IMPORT_PREFIX}/${DIR} --go_opt=M${FILE}=${GEN_GO_IMPORT_PREFIX}/${DIR} --go-vtproto_opt=M${FILE}=${GEN_GO_IMPORT_PREFIX}/${DIR}"
+        BRIDGE_PROTOC_ARGS="$BRIDGE_PROTOC_ARGS --go_opt=M${FILE}=${GEN_GO_IMPORT_PREFIX}/${DIR} --go-vtproto_opt=M${FILE}=${GEN_GO_IMPORT_PREFIX}/${DIR} --go-grpc_opt=M${FILE}=${GEN_GO_IMPORT_PREFIX}/${DIR}"
       done
     done
 
@@ -165,7 +177,11 @@ for DIR in $PROTO_DIRS; do
   FILES=$(find $DIR -maxdepth 1 -name '*.proto' | sort)
   ARGS=$PROTOC_ARGS
   if [[ ${FILES} ]]; then
-    $protoc ${ARGS} ${FILES}
+    if [[ $GEN_PROFILE = "go" && $DIR == bridge/* ]]; then
+      $protoc_bridge ${BRIDGE_PROTOC_ARGS} ${FILES}
+    else
+      $protoc ${ARGS} ${FILES}
+    fi
     $linter
   fi
 done
