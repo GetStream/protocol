@@ -660,6 +660,72 @@ components:
       - disagreed
       - reversed
       type: object
+    AgentReviewDayResponse:
+      properties:
+        applied:
+          description: Actions Nora applied
+          format: int32
+          title: Applied
+          type: integer
+          x-stream-index: "007"
+        date:
+          description: UTC review date in YYYY-MM-DD format
+          title: Date
+          type: string
+          x-stream-index: "001"
+        escalated:
+          description: Items Nora escalated
+          format: int32
+          title: Escalated
+          type: integer
+          x-stream-index: "008"
+        failed:
+          description: Reviews that failed permanently
+          format: int32
+          title: Failed
+          type: integer
+          x-stream-index: "006"
+        possible_false_negatives:
+          description: Queue items found by sampling
+          format: int32
+          title: Possible false negatives
+          type: integer
+          x-stream-index: "004"
+        review_agreement:
+          $ref: '#/components/schemas/AgentReviewAgreementResponse'
+          description: Moderator outcomes attributed to the UTC review date
+          title: Review agreement
+          x-stream-index: "009"
+        skipped:
+          description: Reviews skipped
+          format: int32
+          title: Skipped
+          type: integer
+          x-stream-index: "005"
+        tasks:
+          description: Completed reviews by task on this date
+          items:
+            $ref: '#/components/schemas/AgentReviewTaskStatusResponse'
+          title: Tasks
+          type: array
+          x-stream-index: "003"
+        updated_at:
+          description: Last successful daily refresh
+          format: date-time
+          title: Updated at
+          type: number
+          x-stream-index: "002"
+      required:
+      - date
+      - updated_at
+      - tasks
+      - possible_false_negatives
+      - skipped
+      - failed
+      - applied
+      - escalated
+      - review_agreement
+      type: object
     AgentReviewJudgmentResponse:
       properties:
         evidence:
@@ -1004,7 +1070,7 @@ components:
           type: integer
           x-stream-index: "006"
         reviewed:
-          description: Reviews of this task that finished in the last 7 days
+          description: Reviews of this task that finished in the reporting period
           format: int32
           title: Reviewed
           type: integer
@@ -7418,6 +7484,13 @@ components:
           title: Let through
           type: integer
           x-stream-index: "011"
+        daily:
+          description: Up to 90 UTC days of published task and agreement counts
+          items:
+            $ref: '#/components/schemas/AgentReviewDayResponse'
+          title: Daily
+          type: array
+          x-stream-index: "016"
         duration:
           type: string
           x-stream-index: "005.001"
@@ -7476,6 +7549,11 @@ components:
           title: Skipped
           type: integer
           x-stream-index: "014"
+        stats_pending:
+          description: The current seven-day window is still being populated
+          title: Stats pending
+          type: boolean
+          x-stream-index: "017"
         tasks:
           description: Reviewed per agent_review task, one entry per task type. Absent
             while the agent reviewer is off
@@ -14851,6 +14929,9 @@ components:
         ocr_content_params:
           $ref: '#/components/schemas/OCRContentParameters'
           x-stream-index: "022"
+        split_message_params:
+          $ref: '#/components/schemas/SplitMessageParameters'
+          x-stream-index: "039"
         text_content_params:
           $ref: '#/components/schemas/TextContentParameters'
           x-stream-index: "019"
@@ -15288,6 +15369,36 @@ components:
       - boolean
       title: SortParamType
       type: string
+    SplitMessageParameters:
+      description: 'split_message params: how a user''s recent short messages in a
+        channel are joined, and the blocklists and LLM labels the joined text is matched
+        against'
+      properties:
+        action_all_messages:
+          type: boolean
+          x-stream-index: "006"
+        blocklist_match:
+          items:
+            type: string
+          type: array
+          x-stream-index: "001"
+        llm_harm_labels:
+          additionalProperties:
+            type: string
+          type: object
+          x-stream-index: "002"
+        max_fragment_length:
+          format: int32
+          type: integer
+          x-stream-index: "003"
+        min_messages:
+          format: int32
+          type: integer
+          x-stream-index: "004"
+        time_window:
+          type: string
+          x-stream-index: "005"
+      type: object
     SubmitActionRequest:
       nullable: true
       properties:
@@ -17842,7 +17953,7 @@ components:
       type: apiKey
 info:
   title: Stream API
-  version: v242.18.0
+  version: v242.19.0
   x-stream-breaking-change-lines:
     AI-1473 (2026-10-20):
       go:
