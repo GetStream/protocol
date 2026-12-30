@@ -30,8 +30,9 @@ const (
 	DeliverResponse_STATUS_ACCEPTED DeliverResponse_Status = 1
 	// This idempotency_key was already seen in the last 3 days.
 	DeliverResponse_STATUS_DUPLICATE DeliverResponse_Status = 2
-	// Dropped on purpose: for example the channel is not bridged, was frozen or
-	// deleted before Chat wrote the event, or the message was already deleted.
+	// Dropped on purpose: for example the channel is not bridged, was frozen
+	// when Chat wrote the event or deleted at or before it, or the message was
+	// already deleted.
 	DeliverResponse_STATUS_IGNORED DeliverResponse_Status = 3
 )
 
@@ -85,15 +86,26 @@ func (DeliverResponse_Status) EnumDescriptor() ([]byte, []int) {
 //
 //   - A MessageDeleted for a message_id the Router has not seen is remembered for
 //     3 days, and a later MessageNew with that id is IGNORED.
-//   - Once a channel is frozen or deleted, an event Chat wrote after that (by
-//     occurred_at_ms) is IGNORED, except ChannelFrozen and ChannelDeleted, which
-//     the Router still handles. An event Chat wrote before the freeze or delete
-//     is still accepted and sent, also when it arrives, or its turn to be sent
-//     comes, after the freeze or delete.
+//   - An event Chat wrote while the channel was frozen (occurred_at_ms at or
+//     after the latest freeze, before the unfreeze that followed it) is IGNORED,
+//     also when it arrives after the unfreeze. Chat can write in a frozen channel
+//     (UseFrozenChannel), so this case is real. The Router remembers only the
+//     latest freeze. It judges an event by the freezes that have arrived, so an
+//     event that arrives before an unfreeze Chat wrote earlier is IGNORED too.
+//   - Once a channel is deleted, an event Chat wrote at or after the delete is
+//     IGNORED. ChannelFrozen and ChannelDeleted are not: on a deleted channel
+//     they change nothing.
+//   - ChannelFrozen and ChannelDeleted are never IGNORED by the freeze rule.
+//     An event Chat wrote before the freeze or delete is still accepted and
+//     sent, also when it arrives, or its turn to be sent comes, after the
+//     freeze or delete.
 //   - A ChannelFrozen counts only when its occurred_at_ms is newer than the
 //     channel's last state change, so a late one never undoes a newer one. It
 //     never reopens a deleted channel.
-//   - A repeated ChannelDeleted changes nothing.
+//   - A repeated ChannelDeleted changes nothing. A ChannelFrozen that arrives
+//     after the ChannelDeleted is answered ACCEPTED and changes nothing, even
+//     when Chat wrote it before the delete, so an event written between that
+//     freeze and the delete is still accepted.
 //   - Like any other event, ChannelFrozen and ChannelDeleted are IGNORED for a
 //     channel that is not bridged.
 //
@@ -111,10 +123,10 @@ type DeliverRequest struct {
 	// twice. ChannelFrozen and ChannelDeleted are not deduplicated: a repeat is
 	// answered ACCEPTED and changes nothing.
 	// An event for an unbridged channel, or one other than ChannelFrozen and
-	// ChannelDeleted that Chat wrote after the channel was frozen or deleted, is
-	// IGNORED before its key is read. Chat gives retries of one event the same key and separate events
-	// different keys (a MessageUpdated key includes the edit time, so each edit
-	// is its own event).
+	// ChannelDeleted that Chat wrote while the channel was frozen, or at or after
+	// its delete, is IGNORED before its key is read. Chat gives retries of one
+	// event the same key and separate events different keys (a MessageUpdated
+	// key includes the edit time, so each edit is its own event).
 	IdempotencyKey string `protobuf:"bytes,1,opt,name=idempotency_key,json=idempotencyKey,proto3" json:"idempotency_key,omitempty"`
 	// Chat application id that owns the channel.
 	AppId string `protobuf:"bytes,2,opt,name=app_id,json=appId,proto3" json:"app_id,omitempty"`
@@ -341,6 +353,7 @@ type MessageNew struct {
 	// caller sets it yet, and the Router passes it through as it is.
 	CallbackData string `protobuf:"bytes,6,opt,name=callback_data,json=callbackData,proto3" json:"callback_data,omitempty"`
 	// Silent message: do not notify the recipient where the network allows it.
+	// The Router does not read it.
 	Silent bool `protobuf:"varint,7,opt,name=silent,proto3" json:"silent,omitempty"`
 }
 
@@ -679,11 +692,12 @@ func (x *MessageRead) GetLastReadMessageId() string {
 }
 
 // ChannelFrozen reports a change of the channel's frozen flag. Frozen means the
-// conversation is closed, so other events Chat wrote after the freeze are
-// IGNORED.
-// ChannelFrozen itself still counts (see DeliverRequest), but only when it is
-// newer (by occurred_at_ms) than the channel's last state change, and an
-// unfreeze never reopens a deleted channel.
+// conversation is closed, so other events Chat wrote while the channel was
+// frozen are IGNORED.
+// ChannelFrozen itself is never IGNORED by the freeze or delete rule (see
+// DeliverRequest). It counts only when it is newer (by occurred_at_ms) than
+// the channel's last state change, and on a deleted channel it changes
+// nothing, so an unfreeze never reopens it.
 type ChannelFrozen struct {
 	state         protoimpl.MessageState
 	sizeCache     protoimpl.SizeCache
@@ -732,8 +746,8 @@ func (x *ChannelFrozen) GetFrozen() bool {
 	return false
 }
 
-// ChannelDeleted reports that the channel was deleted. Events Chat wrote after
-// the delete are IGNORED, a later unfreeze included.
+// ChannelDeleted reports that the channel was deleted. Other events Chat wrote
+// at or after the delete are IGNORED; a later ChannelFrozen changes nothing.
 type ChannelDeleted struct {
 	state         protoimpl.MessageState
 	sizeCache     protoimpl.SizeCache
@@ -893,7 +907,9 @@ func (x *MessageReaction) GetRemoved() bool {
 }
 
 // DeliverResponse reports how the Router handled the event. Chat treats every
-// status as success; DUPLICATE and IGNORED only feed metrics.
+// status as success. DUPLICATE only feeds metrics; on IGNORED to a MessageNew,
+// Chat also marks the message not delivered (bridge_delivery, reason
+// "ignored").
 type DeliverResponse struct {
 	state         protoimpl.MessageState
 	sizeCache     protoimpl.SizeCache
